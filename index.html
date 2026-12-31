@@ -81,7 +81,7 @@ ol{padding-left:22px}li{margin:7px 0}
   <button class="btn s" id="iver">Ver medición</button>
   <button class="btn s" id="iinst" hidden>Instalar en el teléfono</button>
   <p class="n" id="iest0" hidden role="status"></p>
-  <p class="n">Versión web 2.7</p>
+  <p class="n">Versión web 2.8</p>
 </section>
 <section id="medicion" hidden>
   <div class="dial" id="gdt"><button class="ic" id="campana" aria-label="Alarma"></button></div>
@@ -110,6 +110,7 @@ ol{padding-left:22px}li{margin:7px 0}
 <section id="dispositivos" hidden>
   <p id="dinfo" role="status"></p>
   <h2>Mis equipos</h2><div id="equipos"></div>
+  <p class="n" id="dnota"></p>
   <button class="btn" id="cclas">Buscar equipo</button>
   <p class="n">Se abre la lista de equipos vinculados al teléfono. Elegí GeoSprayDT. Si no aparece, vinculalo primero en los ajustes de Bluetooth del teléfono.</p>
   <button class="btn s" id="bdemo">Ver demostración</button>
@@ -257,7 +258,7 @@ async function mantener(c, sesion) {                       // si se corta, vuelv
     try { await sesion(c, () => { c.listo = true; fallas = 0; trama.reiniciar(); pintar(); despierto(); if (c.auto) { c.auto = false; $('iest0').hidden = true; if (enInicio()) ir('medicion') } }) } catch (e) { console.warn(e) }
     c.listo = false; if (!c.vivo || mia !== generacion) return;
     fallas++;
-    if (c.fatal) { c.vivo = false; if (con === c) { con = null; poner('modo', null); pintar(); verEquipos() } $('iest0').hidden = true; return avisar(c.fatal) }
+    if (c.fatal) { c.vivo = false; if (con === c) { con = null; pintar(); if (!$('dispositivos').hidden) verEquipos() } $('iest0').hidden = false; $('iest0').textContent = c.fatal; return avisar(c.fatal) }
     if (c.auto) $('iest0').textContent = fallas < 3 ? 'Buscando tu equipo…' : 'No aparece el equipo. Fijate que esté encendido y vinculado por Bluetooth.';
     pintar(); await espera(Math.min(2000 * fallas, 10000));
   }
@@ -265,7 +266,7 @@ async function mantener(c, sesion) {                       // si se corta, vuelv
 const sesionSerie = p => async (c, listo) => {
   try { await p.open({ baudRate: 9600 }) }
   catch (e) {                                              // ya abierto: se sigue usando; permiso perdido: no se insiste
-    if (e.name === 'NotFoundError') { c.fatal = 'El equipo ya no está disponible. Volvé a agregarlo en Dispositivos.'; throw e }
+    if (e.name === 'NotFoundError') { c.fatal = 'No se pudo abrir el equipo. Fijate que esté encendido y cerca, y tocá Conectar.'; throw e }
     if (e.name === 'SecurityError') { c.fatal = 'Chrome no tiene permiso para usar el equipo. Revisá Dispositivos cercanos en los ajustes del teléfono.'; throw e }
     if (e.name !== 'InvalidStateError') throw e;
   }
@@ -289,6 +290,9 @@ const fichaDe = async r => (await armarFichas()).find(f => f.ref === r) || { ref
 async function conectarA(f) { poner('modo', { serie: f.i ?? 0 }); mantener({ ...f, listo: false }, sesionSerie(f.ref)); ir('medicion') }
 async function verEquipos() {
   await armarFichas();
+  $('dnota').textContent = !navigator.serial ? 'Este Chrome no maneja Bluetooth clásico: actualizalo a la versión 138 o más nueva.'
+    : fichas.length ? `Chrome recuerda ${fichas.length} equipo${fichas.length > 1 ? 's' : ''}. Si no conecta, fijate que el equipo esté con los 12 V puestos y cerca del teléfono.`
+    : 'Chrome todavía no tiene permiso para ningún equipo. Tocá Buscar equipo con el equipo encendido al lado del teléfono.';
   $('equipos').innerHTML = fichas.length ? fichas.map((f, i) => { const a = con?.ref === f.ref, ok = a && con.listo;
     return `<div class="eq ${ok ? 'ok' : a ? 'esp' : ''}"><i></i><div><b>${esc(f.nombre)}</b><span class="n">${ok ? 'Conectado' : a ? 'Conectando' : 'Desconectado'}</span></div><button class="btn ${a ? 'r' : ''}" data-e="${i}">${a ? 'Desconectar' : 'Conectar'}</button><button class="olv" data-o="${i}">Quitar de la lista</button></div>` }).join('') : '<p>Todavía no agregaste ningún equipo. Tocá Buscar equipo.</p>';
 }
