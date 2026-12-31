@@ -77,7 +77,7 @@ ol{padding-left:22px}li{margin:7px 0}
   <button class="btn" id="iconectar">Conectar equipo</button>
   <button class="btn s" id="iver">Ver medición</button>
   <button class="btn s" id="iinst" hidden>Instalar en el teléfono</button>
-  <p class="n">Versión web 1.7</p>
+  <p class="n">Versión web 1.8</p>
 </section>
 <section id="medicion" hidden>
   <div class="dial" id="gdt"><button class="ic" id="campana" aria-label="Alarma"></button></div>
@@ -403,6 +403,8 @@ async function verLote() {
 }
 const TESELAS = { sat: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxNativeZoom: 17, maxZoom: 19, attribution: 'Fuente: Esri, Maxar, Earthstar Geographics y la comunidad GIS' }],
   rel: ['https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', { maxNativeZoom: 15, maxZoom: 19, attribution: '© OpenStreetMap, SRTM | OpenTopoMap (CC-BY-SA)' }] };
+const puntos = d => [...d.m.filter(x => x[7] != null).map(x => [x[7], x[8]]), ...puntas(d).filter(x => x?.lat != null).map(x => [x.lat, x.lon])];
+const encuadrar = d => mapa.fitBounds(L.latLngBounds(puntos(d)), { padding: [45, 60], maxZoom: capaK === 'rel' ? 13 : 16, animate: false });
 async function dibujarMapa(d, i, f) {
   const p = [i, f].find(x => x?.lat != null); $('cmapa').hidden = $('capas').hidden = $('cuando').hidden = !p;
   if (!p) { cancelAnimationFrame(anim); $('mnota').textContent = 'No hay mapa porque el teléfono no dio la ubicación al grabar este lote.'; return }
@@ -410,7 +412,7 @@ async function dibujarMapa(d, i, f) {
   if (verD !== d || $('lote').hidden) return;
   if (!mapa) { mapa = L.map('mapa', { zoomControl: true, scrollWheelZoom: false }); mapa.attributionControl.setPrefix('Leaflet'); marcas = L.layerGroup().addTo(mapa); ponerCapa() }
   mapa.invalidateSize();
-  if (mapa.lote !== d.id) { mapa.lote = d.id; mapa.setView([p.lat, p.lon], capaK === 'rel' ? 13 : 16) }
+  if (mapa.lote !== d.id) { mapa.lote = d.id; encuadrar(d) }
   marcas.clearLayers();
   const rec = d.m.filter(x => x[7] != null).map(x => [x[7], x[8]]);
   if (rec.length > 1) L.polyline(rec, { color: '#ffd21f', weight: 3 }).addTo(marcas);
@@ -418,7 +420,7 @@ async function dibujarMapa(d, i, f) {
   animar();
 }
 function ponerCapa() { if (capa) capa.remove(); const [u, o] = TESELAS[capaK]; capa = L.tileLayer(u, o).addTo(mapa); let mal = 0; capa.on('tileerror', () => { if (++mal === 3) avisar('No se pudo bajar la imagen del mapa. Revisá internet.') }) }
-$('capas').onclick = e => { const b = e.target.closest('button'); if (!b || !mapa) return; capaK = b.dataset.c; [...$('capas').children].forEach(x => x.classList.toggle('on', x === b)); ponerCapa(); mapa.setZoom(capaK === 'rel' ? 13 : 16) };
+$('capas').onclick = e => { const b = e.target.closest('button'); if (!b || !mapa) return; capaK = b.dataset.c; [...$('capas').children].forEach(x => x.classList.toggle('on', x === b)); ponerCapa(); encuadrar(verD) };
 $('cuando').onclick = e => { const b = e.target.closest('button'); if (!b) return; cual = b.dataset.w; [...$('cuando').children].forEach(x => x.classList.toggle('on', x === b)); animar(true) };
 /* La direccion meteorologica dice DESDE donde viene el viento: la flecha apunta hacia el lado contrario (dir + 180). */
 function animar(mover) {
@@ -449,7 +451,7 @@ function animar(mover) {
   };
   anim = requestAnimationFrame(cuadro);
 }
-$('lvol').onclick = () => ir('archivos'); $('lren').onclick = () => pedirNombre(verD); $('lexp').onclick = () => exportar(verD);
+$('lvol').onclick = () => ir('archivos'); $('lren').onclick = () => pedirNombre(verD); $('lexp').onclick = () => { const c = $('cmapa'), v = mapa && mapa.lote === verD.id && !c.hidden ? mapa.getCenter() : null; exportar(verD, v && { lat: v.lat, lon: v.lng, z: mapa.getZoom(), w: c.clientWidth, h: c.clientHeight }) };
 const lim = a => { const v = a.filter(x => x != null); return v.length ? [v.reduce((x, y) => Math.min(x, y)), v.reduce((x, y) => x + y, 0) / v.length, v.reduce((x, y) => Math.max(x, y))] : [null, null, null] };
 let lotes = [];
 async function listar() {
@@ -465,26 +467,32 @@ $('lista').onclick = async e => {
   if (b.dataset.a === 'bor') { if (b.dataset.s) { await op('readwrite', s => s.delete(d.id)); listar() } else { b.dataset.s = 1; b.textContent = '¿Borrar?'; b.style.color = '#c81e1e' } }
   if (b.dataset.a === 'img') { cual = 'i'; exportar(d) }
 };
-/* ---------- imagen para compartir (1080 x 1350) ---------- */
+/* ---------- imagen para compartir (1080 de ancho) ---------- */
 function flecha(g, x, y, rumboHacia, lar, gr, color = '#5fe0ff', borde = '#0b2a4a') {
   g.save(); g.translate(x, y); g.rotate(rumboHacia * Math.PI / 180); g.lineCap = g.lineJoin = 'round';
   const p = new Path2D(); p.moveTo(0, lar / 2); p.lineTo(0, -lar / 2); p.moveTo(-gr * 1.900, -lar / 2 + gr * 2.100); p.lineTo(0, -lar / 2); p.lineTo(gr * 1.900, -lar / 2 + gr * 2.100);
   if (borde) { g.strokeStyle = borde; g.lineWidth = gr + 6; g.stroke(p) } g.strokeStyle = color; g.lineWidth = gr; g.stroke(p); g.restore();
 }
-async function pintarMapa(g, X, Y, W, H, d, pts) {
+async function pintarMapa(g, X, Y, W, H, pts, vista) {
   const [url, o] = TESELAS[capaK], mx = (lon, z) => (lon + 180) / 360 * 256 * 2 ** z, my = (lat, z) => (1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * 256 * 2 ** z;
-  let z = capaK === 'rel' ? 14 : o.maxNativeZoom; const la = pts.map(p => p[0]), lo = pts.map(p => p[1]), lz = a => [a.reduce((x, y) => Math.min(x, y)), a.reduce((x, y) => Math.max(x, y))], [a0, a1] = lz(la), [o0, o1] = lz(lo);
-  while (z > 5 && (mx(o1, z) - mx(o0, z) > W * .7 || my(a0, z) - my(a1, z) > H * .6)) z--;
-  const cx = (mx(o0, z) + mx(o1, z)) / 2 - W / 2, cy = (my(a0, z) + my(a1, z)) / 2 - H / 2, t = [];
-  for (let i = Math.floor(cx / 256); i <= (cx + W) / 256; i++) for (let j = Math.floor(cy / 256); j <= (cy + H) / 256; j++) t.push([i, j]);
+  let z, e = 1, qx, qy;                                      // z: nivel de las imagenes, e: escala con que se dibujan
+  if (vista) {                                               // igual que la pantalla: mismo centro y mismo ancho de terreno
+    const k = W / vista.w; z = Math.max(1, Math.min(o.maxNativeZoom, Math.round(vista.z + (capaK === 'rel' ? 1 : Math.ceil(Math.log2(k)))))); e = k * 2 ** (vista.z - z); qx = mx(vista.lon, z); qy = my(vista.lat, z);
+  } else {                                                   // sin mapa abierto: inicio, fin y recorrido
+    z = capaK === 'rel' ? 14 : o.maxNativeZoom; const la = pts.map(p => p[0]), lo = pts.map(p => p[1]), lz = a => [a.reduce((x, y) => Math.min(x, y)), a.reduce((x, y) => Math.max(x, y))], [a0, a1] = lz(la), [o0, o1] = lz(lo);
+    while (z > 5 && (mx(o1, z) - mx(o0, z) > W * .7 || my(a0, z) - my(a1, z) > H * .6)) z--;
+    qx = (mx(o0, z) + mx(o1, z)) / 2; qy = (my(a0, z) + my(a1, z)) / 2;
+  }
+  const T = 256 * e, cx = qx * e - W / 2, cy = qy * e - H / 2, t = [];
+  for (let i = Math.floor(cx / T); i <= (cx + W) / T; i++) for (let j = Math.floor(cy / T); j <= (cy + H) / T; j++) t.push([i, j]);
   const ok = await Promise.all(t.map(async ([i, j]) => { try {
     const r = await fetch(url.replace('{s}', 'abc'[(i + j) % 3]).replace('{z}', z).replace('{x}', i).replace('{y}', j), { signal: AbortSignal.timeout(12000) }); if (!r.ok) return false;
-    const m = await createImageBitmap(await r.blob()); g.drawImage(m, Math.round(X + i * 256 - cx), Math.round(Y + j * 256 - cy), 257, 257); return true } catch { return false } }));
-  const a = p => [X + mx(p[1], z) - cx, Y + my(p[0], z) - cy];
+    const m = await createImageBitmap(await r.blob()); const x0 = Math.floor(X + i * T - cx), y0 = Math.floor(Y + j * T - cy); g.drawImage(m, x0, y0, Math.ceil(T) + 1, Math.ceil(T) + 1); return true } catch { return false } }));
+  const a = p => [X + mx(p[1], z) * e - cx, Y + my(p[0], z) * e - cy];
   return { hay: ok.some(Boolean), a, fuente: o.attribution };
 }
-async function hacerImagen(d) {
-  const W = 1080, H = 1350, MY = 200, MH = 640, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+async function hacerImagen(d, vista) {
+  const W = 1080, MY = 200, MH = vista ? Math.round(Math.max(640, Math.min(1340, W * vista.h / vista.w))) : 640, H = MH + 710, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const g = cv.getContext('2d'), F = (n, p = 400) => g.font = `${p} ${n}px Roboto, system-ui, sans-serif`, tx = (t, x, y, c = '#23262d', al = 'left') => { g.fillStyle = c; g.textAlign = al; g.fillText(t, x, y) };
   const caja = (x, y, w, h, r, c) => { g.fillStyle = c; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill() };
   const logo = new Image(); logo.src = 'logo.png'; await logo.decode().catch(() => {});
@@ -492,10 +500,10 @@ async function hacerImagen(d) {
   g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
   // mapa
   g.save(); g.beginPath(); g.rect(0, MY, W, MH); g.clip(); g.fillStyle = '#25388f'; g.fillRect(0, MY, W, MH);
-  const pts = [...d.m.filter(x => x[7] != null).map(x => [x[7], x[8]]), ...[i, f].filter(x => x?.lat != null).map(x => [x.lat, x.lon])];
-  const M = pts.length ? await pintarMapa(g, 0, MY, W, MH, d, pts) : null;
+  const pts = puntos(d);
+  const M = pts.length ? await pintarMapa(g, 0, MY, W, MH, pts, vista) : null;
   if (hay) { const lar = Math.min(150, 62 + w.v * 2.200), gr = Math.min(17, 7 + w.v * .25);
-    for (let r = 0; r < 4; r++) for (let c = 0; c < 6; c++) flecha(g, 90 + c * 180 + (r % 2 ? 45 : -45) , MY + 160 + r * 135, w.dir + 180, lar, gr) }
+    for (let r = 0; MY + 160 + r * 135 < MY + MH - 60; r++) for (let c = 0; c < 6; c++) flecha(g, 90 + c * 180 + (r % 2 ? 45 : -45) , MY + 160 + r * 135, w.dir + 180, lar, gr) }
   if (M) {
     const rec = d.m.filter(x => x[7] != null).map(x => M.a([x[7], x[8]])); if (rec.length > 1) { g.beginPath(); rec.forEach((q, k) => k ? g.lineTo(...q) : g.moveTo(...q)); g.lineJoin = 'round'; g.strokeStyle = '#ffd21f'; g.lineWidth = 7; g.stroke() }
     for (const [x, c] of [[f, '#c81e1e'], [i, '#3450d8']]) if (x?.lat != null) { const [px, py] = M.a([x.lat, x.lon]); g.beginPath(); g.arc(px, py, 17, 0, 7); g.fillStyle = c; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 6; g.stroke() }
@@ -525,10 +533,10 @@ async function hacerImagen(d) {
   return new Promise((ok, no) => cv.toBlob(b => b ? ok(b) : no(new Error('imagen')), 'image/jpeg', .92));
 }
 let archivo = null, imgUrl = null;
-async function exportar(d) {
+async function exportar(d, vista) {
   archivo = null; for (const k of ['iprev', 'icomp', 'iguar']) $(k).hidden = true; $('iest').hidden = false; $('iest').textContent = 'Armando la imagen'; $('dimg').showModal();
   try {
-    archivo = new File([await hacerImagen(d)], d.nombre.replace(/[^\p{L}\d._ -]+/gu, '-') + '.jpg', { type: 'image/jpeg' });
+    archivo = new File([await hacerImagen(d, vista)], d.nombre.replace(/[^\p{L}\d._ -]+/gu, '-') + '.jpg', { type: 'image/jpeg' });
     if (imgUrl) URL.revokeObjectURL(imgUrl); $('iprev').src = imgUrl = URL.createObjectURL(archivo);
     $('iest').hidden = true; $('iprev').hidden = $('iguar').hidden = false; $('icomp').hidden = !navigator.canShare?.({ files: [archivo] });
   } catch (e) { console.warn(e); $('iest').textContent = 'No se pudo armar la imagen. Probá otra vez.' }
