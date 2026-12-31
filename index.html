@@ -25,6 +25,8 @@ nav{position:fixed;z-index:10;inset:0 auto 0 0;width:min(300px,82vw);background:
 nav div{background:var(--azul);display:grid;place-items:center;padding:calc(env(safe-area-inset-top) + 18px) 0 18px}
 nav img{height:130px}
 nav a{display:flex;gap:26px;align-items:center;padding:0 20px;height:58px;color:inherit;text-decoration:none;font-size:18px;font-weight:500}
+nav{overflow-y:auto}nav a{flex:none}#salir{flex:none;display:flex;gap:26px;align-items:center;padding:0 20px;height:62px;margin-top:10px;border-top:1px solid var(--linea);font-size:18px;font-weight:600;color:#c81e1e}
+#chau{position:fixed;inset:0;z-index:30;background:#fff;display:grid;place-content:center;justify-items:center;text-align:center;padding:24px}#chau[hidden]{display:none}#chau img{height:200px}
 nav a.on{background:#e9edff;color:var(--azul)}
 .btn{display:block;width:100%;background:var(--azul);color:#fff;font-weight:600;font-size:18px;border-radius:8px;padding:13px;margin:12px 0}
 .btn.v{background:var(--verde)}.btn.r{background:#c81e1e}.btn.s{background:#e9edff;color:var(--azul)}
@@ -39,7 +41,7 @@ p{margin:8px 0}.n{color:var(--gris);font-size:14px}
 .sd .aguja{opacity:.15}
 #campana{position:absolute;right:-6px;top:0;color:var(--gris)}#campana.on{color:#c81e1e}
 #cond{text-align:center;font-weight:600;font-size:18px;margin:2px 0 8px;min-height:26px}
-#edad{text-align:center;margin:-8px 0 10px;min-height:20px}#edad.vieja{color:#c81e1e;font-weight:600}.quieto .dial svg.g,.quieto .dos svg{opacity:.45}
+#edad{text-align:center;margin:-8px 0 10px;min-height:20px}.quieto .dial svg.g,.quieto .dos svg{opacity:.45}
 .dos{display:grid;grid-template-columns:1fr 1fr;gap:26px;padding:0 6px}
 #viento{width:100%;display:flex;justify-content:center;align-items:center;gap:16px;padding:8px 0 0}
 #viento b{font-size:30px}#viento svg{width:44px;height:44px}
@@ -69,7 +71,7 @@ ol{padding-left:22px}li{margin:7px 0}
   <button class="btn" id="iconectar">Conectar equipo</button>
   <button class="btn s" id="iver">Ver medición</button>
   <button class="btn s" id="iinst" hidden>Instalar en el teléfono</button>
-  <p class="n">Versión web 1.3</p>
+  <p class="n">Versión web 1.4</p>
 </section>
 <section id="medicion" hidden>
   <div class="dial" id="gdt"><button class="ic" id="campana" aria-label="Alarma"></button></div>
@@ -96,19 +98,21 @@ ol{padding-left:22px}li{margin:7px 0}
   <h2>Lo que llega del equipo</h2><pre id="crudo" class="n" style="white-space:pre-wrap;overflow-wrap:anywhere;background:#f3f4f7;padding:12px;border-radius:8px;min-height:60px">Todavía no llegó nada.</pre>
 </section>
 <section id="ayuda" hidden>
-  <h2>Primera vez</h2><ol><li>Abrí la app con Chrome en Android y tocá Instalar en el teléfono.</li><li>Encendé el equipo Delta T y vinculalo en los ajustes de Bluetooth del teléfono.</li><li>En Dispositivos tocá Buscar equipo y elegí GeoSprayDT. La próxima vez se conecta solo.</li><li>En Ajustes pegá la clave de OpenWeatherMap y aceptá el permiso de ubicación.</li></ol>
+  <h2>Primera vez</h2><ol><li>Abrí la app con Chrome en Android y tocá Instalar en el teléfono.</li><li>Encendé el equipo Delta T y vinculalo en los ajustes de Bluetooth del teléfono.</li><li>En Dispositivos tocá Buscar equipo y elegí GeoSprayDT. La próxima vez se conecta solo.</li><li>Aceptá el permiso de ubicación para ver el viento y el pronóstico.</li></ol>
   <h2>Qué significa cada color</h2><p id="azonas"></p>
   <h2>Viento y próximas horas</h2><p>Vienen de OpenWeatherMap para la posición del teléfono. Son datos de un modelo, no una medición en el lote. Antes de aplicar, medí el viento en el lugar.</p>
   <h2>Grabar lote</h2><p>Guarda una medición cada 10 segundos. Dejá la app abierta: con la pantalla apagada o en otra app, Android puede cortar la grabación.</p>
 </section>
 <section id="ajustes" hidden><form id="faj">
-  <label for="clave">Clave de OpenWeatherMap</label><input id="clave" autocomplete="off" autocapitalize="off" spellcheck="false">
-  <p class="n">Queda guardada solo en este teléfono. Se saca gratis en openweathermap.org, en la sección API keys.</p>
+  <div id="propia"><label for="clave">Clave de OpenWeatherMap</label><input id="clave" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <p class="n">Queda guardada solo en este teléfono. Se saca gratis en openweathermap.org, en la sección API keys.</p></div>
   <h2>Límites de Delta T</h2>
   <div class="tres"><div><label for="z1">Verde desde</label><input id="z1" type="number" step="0.5" min="0" max="17" required></div><div><label for="z2">Verde hasta</label><input id="z2" type="number" step="0.5" min="0" max="17.5" required></div><div><label for="z3">Rojo desde</label><input id="z3" type="number" step="0.5" min="0" max="18" required></div></div>
   <button class="btn">Guardar</button></form></section>
 </main>
+<div id="chau" hidden><img src="logo.png" alt="Delta T GeoSpray"><h2>El equipo quedó desconectado</h2><p>Ya podés cerrar la app.</p><button class="btn" id="volver">Volver a entrar</button></div>
 <div id="aviso" role="alert" hidden></div>
+<script src="config.js"></script>
 <script src="trama.js"></script>
 <script>
 'use strict';
@@ -116,17 +120,19 @@ const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"
 const num = (v, d = 1) => v == null ? '--' : v.toFixed(d).replace('.', ',');
 const leer = (k, d) => { try { return JSON.parse(localStorage.getItem('deltat.' + k)) ?? d } catch { return d } };
 const poner = (k, v) => { try { localStorage.setItem('deltat.' + k, JSON.stringify(v)) } catch {} };
+const clave = () => ((typeof CLAVE_OWM === 'string' && CLAVE_OWM.trim()) || aj.clave);
 let aj = leer('ajustes', { clave: '', z: [1, 7, 10] }), alarma = leer('alarma', false);
 let ult = null, hist = [], con = null, clima = null, lote = null, demoT = null, serieK = 'dt';
 let avT; function avisar(m) { $('aviso').textContent = m; $('aviso').hidden = false; clearTimeout(avT); avT = setTimeout(() => $('aviso').hidden = true, 5500) }
 
 /* ---------- navegación ---------- */
 const PANT = { inicio: ['Inicio', 'M12 3l9 8h-3v9h-5v-6h-2v6H6v-9H3z'], medicion: ['Medición', 'M12 4a10 10 0 00-10 10c0 2 .6 4 1.700 5.500h16.600A10 10 0 0012 4zm1.500 11.500a2 2 0 11-3-2.500L16 9z'], archivos: ['Archivos', 'M4 3h16l1 4v14H3V7zm7 7v4H8l4 4 4-4h-3v-4z'], dispositivos: ['Dispositivos', 'M11 2l6 5.500L13 12l4 4.500L11 22v-7.500L7.500 18 6 16.500 10.500 12 6 7.500 7.500 6 11 9.500zm2 5v2.500l1.300-1.500zm0 7.500V17l1.300-1z'], ayuda: ['Ayuda', 'M12 2a10 10 0 100 20 10 10 0 000-20zm1 17h-2v-2h2zm2-7.500c-1.300 1.300-2 1.700-2 3.500h-2c0-2.500 1-3.300 2.200-4.500A2 2 0 1010 9H8a4 4 0 117 2.500z'], ajustes: ['Ajustes', 'M10 2h4l.5 3 2 1.200 2.900-1.100 2 3.400L19 10.700v2.600l2.400 2.200-2 3.400-2.900-1.100-2 1.200-.5 3h-4l-.5-3-2-1.200-2.900 1.100-2-3.400L5 13.300v-2.600L2.600 8.500l2-3.400 2.900 1.100 2-1.200zm2 6.500a3.500 3.500 0 100 7 3.500 3.500 0 000-7z'] };
-$('menu').insertAdjacentHTML('beforeend', Object.entries(PANT).map(([k, [n, d]]) => `<a href="#${k}" data-k="${k}"><svg class="i" viewBox="0 0 24 24"><path fill-rule="evenodd" d="${d}"/></svg>${n}</a>`).join(''));
-function menu(a) { $('menu').hidden = $('velo').hidden = !a }
+$('menu').insertAdjacentHTML('beforeend', Object.entries(PANT).map(([k, [n, d]]) => `<a href="#${k}" data-k="${k}"><svg class="i" viewBox="0 0 24 24"><path fill-rule="evenodd" d="${d}"/></svg>${n}</a>`).join('') + '<button id="salir"><svg class="i" viewBox="0 0 24 24"><path d="M4 3h9v2H6v14h7v2H4zm12 4l5 5-5 5-1.500-1.500 2.500-2.500H9v-2h8l-2.500-2.500z"/></svg>SALIR</button>');
+function menu(a) { $('menu').hidden = $('velo').hidden = !a; atras() }
 $('bmenu').onclick = () => menu(true); $('velo').onclick = () => menu(false);
 addEventListener('keydown', e => e.key === 'Escape' && menu(false));
-const ir = k => location.hash = k;
+const ir = k => location.replace('#' + k);
+let vig; function atras() { vig?.destroy(); vig = null; if (!window.CloseWatcher || ($('menu').hidden && !$('inicio').hidden)) return; vig = new CloseWatcher(); vig.onclose = () => { vig = null; if (!$('menu').hidden) menu(false); else ir('inicio') } }
 function ruta() {
   const k = PANT[location.hash.slice(1)] ? location.hash.slice(1) : 'inicio';
   for (const p in PANT) $(p).hidden = p !== k;
@@ -136,11 +142,18 @@ function ruta() {
   if (k === 'archivos') listar();
   if (k === 'dispositivos') verEquipos();
   if (k === 'medicion') { curva(); pedirClima() }
-  if (k === 'ajustes') { $('clave').value = aj.clave; aj.z.forEach((v, i) => $('z' + (i + 1)).value = v) }
+  if (k === 'ajustes') { $('propia').hidden = typeof CLAVE_OWM === 'string' && !!CLAVE_OWM.trim(); $('clave').value = aj.clave; aj.z.forEach((v, i) => $('z' + (i + 1)).value = v) }
   if (k === 'ayuda') $('azonas').textContent = `Verde: de ${num(aj.z[0])} a ${num(aj.z[1])}, buena. Amarillo: menos de ${num(aj.z[0])} o entre ${num(aj.z[1])} y ${num(aj.z[2])}, regular. Rojo: más de ${num(aj.z[2])}, mala.`;
 }
 addEventListener('hashchange', ruta);
-$('menu').addEventListener('click', e => e.target.closest('a') && menu(false));
+$('menu').addEventListener('click', e => { const a = e.target.closest('a'); if (a) { e.preventDefault(); menu(false); ir(a.dataset.k) } });
+$('salir').onclick = async () => {
+  if (lote) { const d = lote.d; lote = null; d.fin = Date.now(); await guardar(d) }
+  if (demoT) demo(false);
+  await desconectar(); try { await wl?.release() } catch {}
+  menu(false); $('chau').hidden = false; window.close();
+};
+$('volver').onclick = () => location.reload();
 $('estado').onclick = $('iconectar').onclick = () => ir('dispositivos'); $('iver').onclick = () => ir('medicion');
 
 /* ---------- relojes ---------- */
@@ -165,21 +178,20 @@ function marcar(id, v, max, dec) {
   e.classList.toggle('sd', v == null); e.querySelector('.aguja').style.transform = `rotate(${f * 250 - 125}deg)`;
   const t = e.querySelector('.val'); t.textContent = v == null ? '--' : num(v, dec) + (t.dataset.u || '');
 }
-const fresco = () => ult && Date.now() - ult.ts < 60000;
+const fresco = () => ult && Date.now() - ult.ts < 300000;
 function edad() {
   const s = ult ? Math.floor((Date.now() - ult.ts) / 1000) : 0;
-  $('edad').textContent = !ult || demoT ? '' : (fresco() ? 'Última lectura hace ' : 'Sin lecturas nuevas. La última fue hace ') + (s < 60 ? s + ' s' : Math.floor(s / 60) + ' min');
-  $('edad').classList.toggle('vieja', !!ult && !fresco());
+  $('edad').textContent = !ult || demoT ? '' : 'Última lectura hace ' + (s < 60 ? s + ' s' : Math.floor(s / 60) + ' min');
 }
 setInterval(edad, 1000);
 let eqK = null;
 function pintar() {
   const m = ult, viva = fresco(), z = zona(m?.dt);
   marcar('gdt', m?.dt, 18, 1); marcar('gt', m?.t, 50, m && m.t % 1 ? 1 : 0); marcar('gh', m?.h, 100, 0);
-  $('cond').textContent = z ? TXT[z] : m ? 'Temperatura fuera de rango' : con || demoT ? 'Esperando datos del equipo' : 'Conectá el equipo para medir';
+  $('cond').textContent = z ? TXT[z] : m ? 'Temperatura fuera de rango' : con || demoT ? '' : 'Conectá el equipo para medir';
   edad(); $('medicion').classList.toggle('quieto', !!m && !viva);
-  const e = $('estado'); e.className = viva ? 'ok' : con ? 'esp' : '';
-  e.lastElementChild.textContent = demoT ? 'Demo' : viva ? 'Conectado' : con ? (con.listo ? 'Sin datos' : 'Conectando') : 'Sin equipo';
+  const e = $('estado'); e.className = demoT || con?.listo ? 'ok' : con ? 'esp' : '';
+  e.lastElementChild.textContent = demoT ? 'Demo' : con?.listo ? 'Conectado' : con ? 'Conectando' : 'Sin equipo';
   $('dinfo').textContent = con ? (con.listo ? 'Conectado a ' : 'Conectando con ') + con.nombre + '.' : 'No hay ningún equipo conectado.';
   const k = (con ? con.nombre + con.listo : '') + !!viva; if (k !== eqK) { eqK = k; verEquipos() }
   $('bdemo').textContent = demoT ? 'Salir de la demostración' : 'Ver demostración'; $('demo').hidden = !demoT;
@@ -213,7 +225,7 @@ async function mantener(c, sesion) {                       // si se corta, vuelv
   while (c.vivo) {
     try { await sesion(c, () => { c.listo = true; fallas = 0; trama.reiniciar(); pintar(); despierto() }) } catch (e) { console.warn(e) }
     c.listo = false; if (!c.vivo) return;
-    if (++fallas === 3) avisar('No puedo conectar con el equipo. Fijate que esté encendido y que no lo esté usando otra app. Sigo intentando.');
+    fallas++;
     pintar(); await espera(Math.min(2000 * fallas, 10000));
   }
 }
@@ -253,7 +265,7 @@ async function conectarA(f) { poner('modo', f.tipo === 'serie' ? { serie: f.i ??
 async function verEquipos() {
   await armarFichas();
   $('equipos').innerHTML = fichas.length ? fichas.map((f, i) => { const a = con?.ref === f.ref, ok = a && con.listo;
-    return `<div class="eq ${ok ? 'ok' : a ? 'esp' : ''}"><i></i><div><b>${esc(f.nombre)}</b><span class="n">${ok ? (fresco() ? 'Conectado, recibiendo datos' : 'Conectado, sin datos todavía') : a ? 'Conectando' : 'Desconectado'}. ${f.tipo === 'ble' ? 'BLE' : 'Bluetooth clásico'}</span></div><button class="btn ${a ? 'r' : ''}" data-e="${i}">${a ? 'Desconectar' : 'Conectar'}</button><button class="olv" data-o="${i}">Quitar de la lista</button></div>` }).join('') : '<p>Todavía no agregaste ningún equipo. Tocá Buscar equipo.</p>';
+    return `<div class="eq ${ok ? 'ok' : a ? 'esp' : ''}"><i></i><div><b>${esc(f.nombre)}</b><span class="n">${ok ? 'Conectado' : a ? 'Conectando' : 'Desconectado'}. ${f.tipo === 'ble' ? 'BLE' : 'Bluetooth clásico'}</span></div><button class="btn ${a ? 'r' : ''}" data-e="${i}">${a ? 'Desconectar' : 'Conectar'}</button><button class="olv" data-o="${i}">Quitar de la lista</button></div>` }).join('') : '<p>Todavía no agregaste ningún equipo. Tocá Buscar equipo.</p>';
 }
 $('equipos').onclick = async e => {
   const c = e.target.closest('[data-e]'), o = e.target.closest('[data-o]'), f = fichas[(c || o)?.dataset[c ? 'e' : 'o']]; if (!f) return;
@@ -280,16 +292,16 @@ function verClima() {
   $('vv').textContent = c ? Math.round(c.v) : '--'; $('vd').textContent = c ? rumbo(c.dir) : '--';
   $('flecha').style.transform = `rotate(${(c?.dir ?? 90) + 180}deg)`; $('flecha').style.opacity = c?.dir != null ? 1 : .25;
   if (c) nota(`${c.raf != null ? 'Ráfagas de ' + Math.round(c.raf) + ' km/h. ' : ''}${c.lugar ? c.lugar + ', ' : ''}${hora(c.ts)}. Dato de ${c.demo ? 'ejemplo' : 'OpenWeatherMap'}.`);
-  $('pron').innerHTML = c?.pr?.length ? c.pr.map(p => `<div class="fila"><span>${hora(p.ts)}</span><span class="d" style="background:${zona(p.dt) === 'r' ? '#ff8a80' : COL[zona(p.dt)]}">ΔT ${num(p.dt)}</span><span>${Math.round(p.v)} km/h ${rumbo(p.dir)}, ${Math.round(p.t)}° ${Math.round(p.h)}%</span><span class="n">${Math.round(p.ll * 100)}% lluvia</span></div>`).join('') + '<p class="n">Delta T calculado con la temperatura y humedad del pronóstico.</p>' : '<p class="n">Aparece cuando haya clave de OpenWeatherMap, ubicación e internet.</p>';
+  $('pron').innerHTML = c?.pr?.length ? c.pr.map(p => `<div class="fila"><span>${hora(p.ts)}</span><span class="d" style="background:${zona(p.dt) === 'r' ? '#ff8a80' : COL[zona(p.dt)]}">ΔT ${num(p.dt)}</span><span>${Math.round(p.v)} km/h ${rumbo(p.dir)}, ${Math.round(p.t)}° ${Math.round(p.h)}%</span><span class="n">${Math.round(p.ll * 100)}% lluvia</span></div>`).join('') + '<p class="n">Delta T calculado con la temperatura y humedad del pronóstico.</p>' : '<p class="n">Aparece cuando hay ubicación e internet.</p>';
 }
 const hora = t => new Date(t).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false });
 async function pedirClima(ya) {
   if (demoT || pidiendo || (!ya && (Date.now() - intento < 60000 || clima && Date.now() - clima.ts < 600000))) return;
-  if (!aj.clave) { nota('Para ver el viento, cargá la clave de OpenWeatherMap en Ajustes.'); return }
+  if (!clave()) { nota('El viento todavía no está configurado.'); return }
   pidiendo = true; intento = Date.now(); if (!clima) nota('Buscando el viento en tu posición');
   try {
     const p = await new Promise((ok, no) => navigator.geolocation.getCurrentPosition(ok, no, { enableHighAccuracy: true, timeout: 20000, maximumAge: 120000 }));
-    const q = `lat=${p.coords.latitude.toFixed(4)}&lon=${p.coords.longitude.toFixed(4)}&units=metric&lang=es&appid=${encodeURIComponent(aj.clave)}`;
+    const q = `lat=${p.coords.latitude.toFixed(4)}&lon=${p.coords.longitude.toFixed(4)}&units=metric&lang=es&appid=${encodeURIComponent(clave())}`;
     const get = async u => { const r = await fetch('https://api.openweathermap.org/data/2.5/' + u + '?' + q, { signal: AbortSignal.timeout(15000) }); if (!r.ok) throw { http: r.status }; return r.json() };
     const [a, f] = await Promise.all([get('weather'), get('forecast').catch(() => null)]);
     if (demoT) return;
@@ -301,7 +313,7 @@ async function pedirClima(ya) {
     if (!demoT) { verClima(); nota(m) }
   } finally { pidiendo = false }
 }
-$('viento').onclick = () => demoT ? null : aj.clave ? pedirClima(true) : ir('ajustes');
+$('viento').onclick = () => demoT ? null : clave() ? pedirClima(true) : ir('ajustes');
 
 /* ---------- curva ---------- */
 $('tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; serieK = b.dataset.k; [...$('tabs').children].forEach(x => x.classList.toggle('on', x === b)); curva() };
@@ -314,7 +326,7 @@ function curva() {
   if (serieK === 'dt') { const z = [0, ...aj.z, 18]; ['#fffbcf', '#d8f8d6', '#fffbcf', '#ffdedd'].forEach((c, i) => o += `<rect x="${l}" width="${W - l - 8}" y="${Y(z[i + 1])}" height="${Y(z[i]) - Y(z[i + 1])}" fill="${c}"/>`) }
   for (const v of serieK === 'dt' ? [0, ...aj.z, 18] : [lo, (lo + hi) / 2, hi]) o += `<path stroke="#0002" d="M${l} ${Y(v)}H${W - 8}"/><text x="${l - 6}" y="${Y(v) + 4}" font-size="12" text-anchor="end" fill="#5c626d">${num(v, v % 1 ? 1 : 0)}</text>`;
   [10, 5, 0].forEach(m => o += `<text x="${X(fin - m * 60000)}" y="${H - 4}" font-size="12" fill="#5c626d" text-anchor="${m === 10 ? 'start' : m ? 'middle' : 'end'}">${m ? 'hace ' + m + ' min' : 'ahora'}</text>`);
-  let d = '', pr = 0; for (const m of ds) { d += (m.ts - pr > 90000 ? 'M' : 'L') + X(m.ts).toFixed(1) + ' ' + Y(m[serieK]).toFixed(1); pr = m.ts }
+  let d = '', pr = 0; for (const m of ds) { d += (m.ts - pr > 300000 ? 'M' : 'L') + X(m.ts).toFixed(1) + ' ' + Y(m[serieK]).toFixed(1); pr = m.ts }
   s.innerHTML = o + `<path d="${d}" fill="none" stroke="#3450d8" stroke-width="2.500" stroke-linejoin="round" stroke-linecap="round"/>` + (ds.length ? '' : `<text x="${W / 2}" y="90" text-anchor="middle" fill="#5c626d" font-size="15">Todavía no hay datos</text>`);
 }
 addEventListener('resize', () => $('medicion').hidden || curva());
@@ -355,7 +367,7 @@ $('lista').onclick = async e => {
 /* ---------- ajustes, demostración, instalación ---------- */
 $('faj').onsubmit = e => { e.preventDefault(); const z = [1, 2, 3].map(i => +$('z' + i).value);
   if (!(z[0] < z[1] && z[1] < z[2] && z[2] < 18)) return avisar('Los límites tienen que ir de menor a mayor, por debajo de 18.');
-  aj = { clave: $('clave').value.trim(), z }; poner('ajustes', aj); dibujarRelojes(); pintar(); verClima(); intento = 0; ir('medicion'); if (aj.clave) pedirClima(true); avisar('Ajustes guardados.') };
+  aj = { clave: $('clave').value.trim(), z }; poner('ajustes', aj); dibujarRelojes(); pintar(); verClima(); intento = 0; ir('medicion'); if (clave()) pedirClima(true); avisar('Ajustes guardados.') };
 function demo(si) {
   clearInterval(demoT); demoT = null; ult = null; hist = []; if (lote) $('grabar').click();
   if (si) {
