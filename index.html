@@ -47,6 +47,7 @@ p{margin:8px 0}.n{color:var(--gris);font-size:14px}
 .sd .aguja{opacity:.15}
 #campana{position:absolute;right:-6px;top:0;color:var(--gris)}#campana.on{color:#c81e1e}
 #cond{text-align:center;font-weight:600;font-size:18px;margin:2px 0 8px;min-height:26px}
+#corr{text-align:center;margin:-4px 0 12px;color:#7a1fa2;font-weight:600}#corr i{display:inline-block;width:22px;height:5px;border-radius:3px;background:#7a1fa2;vertical-align:middle;margin-right:8px}
 #edad{text-align:center;margin:-8px 0 10px;min-height:20px}.quieto .dial svg.g,.quieto .dos svg{opacity:.45}
 .dos{display:grid;grid-template-columns:1fr 1fr;gap:26px;padding:0 6px}
 #viento{width:100%;display:flex;justify-content:center;align-items:center;gap:16px;padding:8px 0 0}
@@ -77,11 +78,11 @@ ol{padding-left:22px}li{margin:7px 0}
   <button class="btn" id="iconectar">Conectar equipo</button>
   <button class="btn s" id="iver">Ver medición</button>
   <button class="btn s" id="iinst" hidden>Instalar en el teléfono</button>
-  <p class="n">Versión web 1.9</p>
+  <p class="n">Versión web 2.0</p>
 </section>
 <section id="medicion" hidden>
   <div class="dial" id="gdt"><button class="ic" id="campana" aria-label="Alarma"></button></div>
-  <div id="cond" role="status"></div><p class="n" id="edad"></p>
+  <div id="cond" role="status"></div><p id="corr" hidden><i></i><span></span></p><p class="n" id="edad"></p>
   <div class="dos"><div class="dial" id="gt"></div><div class="dial" id="gh"></div></div>
   <button id="viento" aria-label="Actualizar viento"><span><b id="vv">--</b> km/h</span>
     <svg viewBox="0 0 48 48" id="flecha"><path d="M24 4l13 36-13-8-13 8z" fill="#2f9be8"/></svg><b id="vd">--</b></button>
@@ -114,6 +115,7 @@ ol{padding-left:22px}li{margin:7px 0}
 <section id="ayuda" hidden>
   <h2>Primera vez</h2><ol><li>Abrí la app con Chrome en Android y tocá Instalar en el teléfono.</li><li>Encendé el equipo Delta T y vinculalo en los ajustes de Bluetooth del teléfono.</li><li>En Dispositivos tocá Buscar equipo y elegí GeoSprayDT. La próxima vez se conecta solo.</li><li>Aceptá el permiso de ubicación para ver el viento y el pronóstico.</li></ol>
   <h2>Qué significa cada color</h2><p id="azonas"></p>
+  <h2>Delta T corregido por viento</h2><p>La aguja azul es el Delta T que mide el equipo. La violeta suma el efecto del viento, que hace evaporar la gota más rápido: muestra qué Delta T sin viento la secaría en el mismo tiempo.</p><p>Usa la tabla del INTA Oliveros, de 0 a 15 km/h, con el viento del servicio llevado de 10 a 2 metros de altura. Con más viento muestra el valor mínimo posible. Es una referencia: el viento viene de un modelo, no de un sensor en el lote. La alarma y el cartel principal usan el Delta T medido.</p>
   <h2>Viento y próximas horas</h2><p>Vienen de OpenWeatherMap para la posición del teléfono. Se consultan al abrir la app y después cada 20 minutos. Son datos de un modelo, no una medición en el lote. Antes de aplicar, medí el viento en el lugar.</p>
   <h2>Grabar lote</h2><p>Guarda una medición cada 10 segundos. Al terminar le ponés nombre y ves las condiciones de inicio y fin, y el viento sobre el mapa. Dejá la app abierta: con la pantalla apagada o en otra app, Android puede cortar la grabación.</p>
 </section>
@@ -176,14 +178,14 @@ $('estado').onclick = $('iconectar').onclick = () => ir('dispositivos'); $('iver
 
 /* ---------- relojes ---------- */
 const V = '#00d60a', A = '#ffe600', R = '#f21313', zona = d => d == null ? null : (d = Math.round(d * 10) / 10) < aj.z[0] ? 'h' : d <= aj.z[1] ? 'v' : d <= aj.z[2] ? 'a' : 'r';
-const COL = { h: A, a: A, v: V, r: R }, TXT = { h: 'Regular: ambiente muy húmedo', v: 'Buena para aplicar', a: 'Regular', r: 'Mala para aplicar' };
+const COL = { h: A, a: A, v: V, r: R }, CORTO = { h: 'regular', v: 'buena', a: 'regular', r: 'mala' }, TXT = { h: 'Regular: ambiente muy húmedo', v: 'Buena para aplicar', a: 'Regular', r: 'Mala para aplicar' };
 const pt = (cx, cy, r, f) => { const g = (f * 250 - 125) * Math.PI / 180; return (cx + r * Math.sin(g)).toFixed(2) + ' ' + (cy - r * Math.cos(g)).toFixed(2) };
 const arco = (cx, cy, R1, R2, a, b, c) => { const L = (b - a) * 250 > 180 ? 1 : 0; return `<path fill="${c}" d="M${pt(cx, cy, R1, a)}A${R1} ${R1} 0 ${L} 1 ${pt(cx, cy, R1, b)}L${pt(cx, cy, R2, b)}A${R2} ${R2} 0 ${L} 0 ${pt(cx, cy, R2, a)}z"/>` };
 function dibujarRelojes() {
   const z = [0, ...aj.z, 18], c = [A, V, A, R];
   let s = c.map((k, i) => arco(150, 145, 138, 101, z[i] / 18, z[i + 1] / 18, k)).join('');
   for (let i = 1; i < 18; i++) s += `<path stroke="#fff" stroke-width="2.500" d="M${pt(150, 145, 138, i / 18)}L${pt(150, 145, 130, i / 18)}"/>`;
-  s += `<g class="aguja" style="transform-origin:150px 145px"><path fill="#1f8fee" d="M150 12l10 133h-20z"/></g><circle cx="150" cy="145" r="17" fill="#3f4249"/>
+  s += `<g class="aguja a2" style="transform-origin:150px 145px" visibility="hidden"><path fill="#7a1fa2" stroke="#fff" stroke-width="1.500" d="M150 5l4.500 140h-9z"/></g><g class="aguja a1" style="transform-origin:150px 145px"><path fill="#1f8fee" d="M150 12l10 133h-20z"/></g><circle cx="150" cy="145" r="17" fill="#3f4249"/>
   <text x="52" y="233" font-size="13" fill="#5c626d" text-anchor="middle">0</text><text x="248" y="233" font-size="13" fill="#5c626d" text-anchor="middle">18</text>
   <text class="val" x="150" y="226" font-size="58" font-weight="700" text-anchor="middle" fill="#23262d">--</text>`;
   $('gdt').querySelector('svg.g')?.remove();
@@ -193,7 +195,7 @@ function dibujarRelojes() {
 }
 function marcar(id, v, max, dec) {
   const e = $(id), f = Math.min(1, Math.max(0, (v ?? 0) / max));
-  e.classList.toggle('sd', v == null); e.querySelector('.aguja').style.transform = `rotate(${f * 250 - 125}deg)`;
+  e.classList.toggle('sd', v == null); (e.querySelector('.a1') || e.querySelector('.aguja')).style.transform = `rotate(${f * 250 - 125}deg)`;
   const t = e.querySelector('.val'); t.textContent = v == null ? '--' : num(v, dec) + (t.dataset.u || '');
 }
 const fresco = () => ult && Date.now() - ult.ts < 300000;
@@ -207,6 +209,9 @@ function pintar() {
   const m = ult, viva = fresco(), z = zona(m?.dt);
   marcar('gdt', m?.dt, 18, 1); marcar('gt', m?.t, 50, m && m.t % 1 ? 1 : 0); marcar('gh', m?.h, 100, 0);
   $('cond').textContent = z ? TXT[z] : m ? 'Temperatura fuera de rango' : con || demoT ? '' : 'Conectá el equipo para medir';
+  const co = deltaTCorregido(m?.dt, viento().v), a2 = document.querySelector('#gdt .a2');
+  a2.setAttribute('visibility', co ? 'visible' : 'hidden'); if (co) a2.style.transform = `rotate(${Math.min(1, co.dt / 18) * 250 - 125}deg)`;
+  $('corr').hidden = !co; if (co) $('corr').lastElementChild.textContent = `Corregido por viento: ${co.mas ? 'más de ' : ''}${num(co.dt)} (${CORTO[zona(co.dt)]})`;
   edad(); $('medicion').classList.toggle('quieto', !!m && !viva);
   const e = $('estado'); e.className = demoT || con?.listo ? 'ok' : con ? 'esp' : '';
   e.lastElementChild.textContent = demoT ? 'Demo' : con?.listo ? 'Conectado' : con ? 'Conectando' : 'Sin equipo';
@@ -316,7 +321,7 @@ async function traerClima(ya) {
     if (demoT) return;
     clima = { ts: Date.now(), lat: p.coords.latitude, lon: p.coords.longitude, lugar: a.name, v: a.wind.speed * 3.6, dir: a.wind.deg ?? null, raf: a.wind.gust != null ? a.wind.gust * 3.6 : null,
       pr: (f?.list || []).slice(0, 8).map(x => ({ ts: x.dt * 1000, t: x.main.temp, h: x.main.humidity, dt: calcularDeltaT(x.main.temp, x.main.humidity), v: x.wind.speed * 3.6, dir: x.wind.deg, ll: x.pop || 0 })) };
-    poner('clima', clima); verClima();
+    poner('clima', clima); verClima(); pintar();
   } catch (e) {
     const m = e.http === 401 ? 'La clave del servicio de viento no fue aceptada. Si es nueva, puede tardar unas horas en activarse.' : e.http === 429 ? 'Se alcanzó el límite de consultas del viento. Vuelve solo más tarde.' : e.code === 1 ? 'Falta el permiso de ubicación para buscar el viento.' : e.code ? 'No encuentro la posición del teléfono. Revisá que el GPS esté prendido.' : 'No se pudo consultar el viento. Revisá internet.';
     if (!demoT) { verClima(); nota(m) }
@@ -381,7 +386,7 @@ async function verLote() {
   $('lnom').textContent = d.nombre;
   $('lfec').textContent = new Date(d.id).toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + '. ' + (min < 60 ? min + ' minutos' : Math.floor(min / 60) + ' h ' + min % 60 + ' min') + ' de trabajo.' + (d.demo ? ' Es una demostración.' : '');
   const fl = (n, g) => `<tr><th scope="row">${n}</th><td>${i ? g(i) : '--'}</td><td>${f ? g(f) : '--'}</td></tr>`;
-  $('ltab').innerHTML = '<tr><th></th><th scope="col">Inicio</th><th scope="col">Fin</th></tr>' + fl('Hora', x => hora(x.ts)) + fl('Delta T', x => x.dt == null ? '--' : `<span style="background:${zona(x.dt) === 'r' ? '#ff8a80' : COL[zona(x.dt)]}">${num(x.dt)}</span>`) + fl('Temperatura', x => num(x.t) + '°') + fl('Humedad', x => num(x.h, 0) + '%') + fl('Viento', x => x.v == null ? '--' : Math.round(x.v) + ' km/h ' + rumbo(x.dir)) + fl('Ráfagas', x => x.raf == null ? '--' : Math.round(x.raf) + ' km/h');
+  $('ltab').innerHTML = '<tr><th></th><th scope="col">Inicio</th><th scope="col">Fin</th></tr>' + fl('Hora', x => hora(x.ts)) + fl('Delta T', x => x.dt == null ? '--' : `<span style="background:${zona(x.dt) === 'r' ? '#ff8a80' : COL[zona(x.dt)]}">${num(x.dt)}</span>`) + fl('Corregido por viento', x => { const c = deltaTCorregido(x.dt, x.v); return c ? `<span style="background:${zona(c.dt) === 'r' ? '#ff8a80' : COL[zona(c.dt)]}">${c.mas ? '+' : ''}${num(c.dt)}</span>` : '--' }) + fl('Temperatura', x => num(x.t) + '°') + fl('Humedad', x => num(x.h, 0) + '%') + fl('Viento', x => x.v == null ? '--' : Math.round(x.v) + ' km/h ' + rumbo(x.dir)) + fl('Ráfagas', x => x.raf == null ? '--' : Math.round(x.raf) + ' km/h');
   const D = lim(d.m.map(x => x[3])); $('lres').textContent = `Delta T promedio ${num(D[1])}, entre ${num(D[0])} y ${num(D[2])}, en ${d.m.length} lecturas.`;
   await dibujarMapa(d, i, f);
 }
@@ -476,7 +481,7 @@ async function pintarMapa(g, X, Y, W, H, pts, vista) {
   return { hay: ok.some(Boolean), a, fuente: o.attribution };
 }
 async function hacerImagen(d, vista) {
-  const W = 1080, MY = 200, MH = vista ? Math.round(Math.max(640, Math.min(1340, W * vista.h / vista.w))) : 640, H = MH + 710, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const W = 1080, MY = 200, MH = vista ? Math.round(Math.max(640, Math.min(1340, W * vista.h / vista.w))) : 640, H = MH + 784, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const g = cv.getContext('2d'), F = (n, p = 400) => g.font = `${p} ${n}px Roboto, system-ui, sans-serif`, tx = (t, x, y, c = '#23262d', al = 'left') => { g.fillStyle = c; g.textAlign = al; g.fillText(t, x, y) };
   const caja = (x, y, w, h, r, c) => { g.fillStyle = c; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill() };
   const logo = new Image(); logo.src = 'logo.png'; await logo.decode().catch(() => {});
@@ -505,13 +510,15 @@ async function hacerImagen(d, vista) {
   tx(`${new Date(d.id).toLocaleDateString('es-AR', { day: 'numeric', month: 'long', year: 'numeric' })}, de ${hora(d.id)} a ${hora(fin)}${min ? ` (${min < 60 ? min + ' min' : Math.floor(min / 60) + ' h ' + min % 60 + ' min'})` : ''}${d.demo ? '. Demostración' : ''}`, 190, 150, '#fff');
   // inicio y fin
   [[i, 'Inicio', '#3450d8', 36], [f, 'Fin', '#c81e1e', 558]].forEach(([x, t, c, X]) => {
-    const Y = MY + MH + 30, A = 486; caja(X, Y, A, 374, 20, '#f1f3f8'); if (!x) return;
+    const Y = MY + MH + 30, A = 486; caja(X, Y, A, 448, 20, '#f1f3f8'); if (!x) return;
     g.beginPath(); g.arc(X + 42, Y + 45, 13, 0, 7); g.fillStyle = c; g.fill(); F(38, 700); tx(t, X + 68, Y + 58); F(34); tx(hora(x.ts), X + A - 28, Y + 58, '#5c626d', 'right');
     const zo = zona(x.dt); caja(X + 24, Y + 86, A - 48, 118, 16, zo ? zo === 'r' ? '#f21313' : COL[zo] : '#d9dce3'); const ct = zo === 'r' ? '#fff' : '#111';
     F(36, 500); tx('Delta T', X + 50, Y + 158, ct); F(88, 700); tx(num(x.dt), X + A - 50, Y + 177, ct, 'right');
-    F(28); tx('Temperatura', X + 28, Y + 246, '#5c626d'); tx('Humedad', X + 280, Y + 246, '#5c626d'); F(44, 700); tx(num(x.t) + '°', X + 28, Y + 293); tx(num(x.h, 0) + '%', X + 280, Y + 293);
-    if (x.v != null) { F(34, 700); tx(`${Math.round(x.v)} km/h del ${rumbo(x.dir)}`, X + 84, Y + 349); if (x.dir != null) flecha(g, X + 50, Y + 338, x.dir + 180, 40, 7, '#1f8fee', null); if (x.raf != null) { F(26); tx(`ráf. ${Math.round(x.raf)}`, X + A - 28, Y + 348, '#5c626d', 'right') } }
-    else { F(30); tx('Sin dato de viento', X + 28, Y + 349, '#5c626d') }
+    const co = deltaTCorregido(x.dt, x.v); F(28); tx('Corregido por viento', X + 28, Y + 252, '#5c626d');
+    if (co) { const zc = zona(co.dt), tc = (co.mas ? '+' : '') + num(co.dt); F(38, 700); const lc = g.measureText(tc).width + 36; caja(X + A - 24 - lc, Y + 214, lc, 54, 12, zc === 'r' ? '#f21313' : COL[zc]); tx(tc, X + A - 42, Y + 255, zc === 'r' ? '#fff' : '#111', 'right') } else tx('--', X + A - 42, Y + 252, '#5c626d', 'right');
+    F(28); tx('Temperatura', X + 28, Y + 320, '#5c626d'); tx('Humedad', X + 280, Y + 320, '#5c626d'); F(44, 700); tx(num(x.t) + '°', X + 28, Y + 367); tx(num(x.h, 0) + '%', X + 280, Y + 367);
+    if (x.v != null) { F(34, 700); tx(`${Math.round(x.v)} km/h del ${rumbo(x.dir)}`, X + 84, Y + 423); if (x.dir != null) flecha(g, X + 50, Y + 412, x.dir + 180, 40, 7, '#1f8fee', null); if (x.raf != null) { F(26); tx(`ráf. ${Math.round(x.raf)}`, X + A - 28, Y + 422, '#5c626d', 'right') } }
+    else { F(30); tx('Sin dato de viento', X + 28, Y + 423, '#5c626d') }
   });
   g.fillStyle = '#3450d8'; g.fillRect(0, H - 72, W, 72); F(32, 500); tx('Medido con Delta T GeoSpray', 36, H - 25, '#fff'); tx('www.geospray.com', W - 36, H - 25, '#fff', 'right');
   return new Promise((ok, no) => cv.toBlob(b => b ? ok(b) : no(new Error('imagen')), 'image/jpeg', .92));
