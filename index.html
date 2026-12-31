@@ -68,7 +68,7 @@ ol{padding-left:22px}li{margin:7px 0}
   <button class="btn" id="iconectar">Conectar equipo</button>
   <button class="btn s" id="iver">Ver medición</button>
   <button class="btn s" id="iinst" hidden>Instalar en el teléfono</button>
-  <p class="n">Versión web 1.1</p>
+  <p class="n">Versión web 1.2</p>
 </section>
 <section id="medicion" hidden>
   <div class="dial" id="gdt"><button class="ic" id="campana" aria-label="Alarma"></button></div>
@@ -194,6 +194,8 @@ function campana() { $('campana').className = 'ic' + (alarma ? ' on' : ''); $('c
 $('campana').onclick = () => { alarma = !alarma; poner('alarma', alarma); campana(); if (alarma) { sonar(); ultAl = Date.now() } avisar(alarma ? 'Alarma activada: avisa cuando el Delta T entra en rojo.' : 'Alarma apagada.') };
 
 /* ---------- Bluetooth ---------- */
+// Hay que pedir SOLO puertos Bluetooth: si no, Chrome en Android no solicita el permiso y la lista sale vacia
+const SPP = '00001101-0000-1000-8000-00805f9b34fb';
 const UART = '6e400001-b5a3-f393-e0a9-e50e24dcca9e', UTX = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
 const espera = ms => new Promise(r => setTimeout(r, ms));
 async function desconectar() { const c = con; con = null; if (c) { c.vivo = false; try { await c.cortar?.() } catch {} } trama.reiniciar(); ult = null; pintar() }
@@ -214,8 +216,8 @@ const sesionSerie = p => async (c, listo) => {
 };
 $('cclas').onclick = async () => {
   if (!navigator.serial) return avisar('Este navegador no lee Bluetooth clásico. Actualizá Chrome en Android a la versión 138 o más nueva.');
-  try { const p = await navigator.serial.requestPort(); await conectarA(await fichaDe(p)) }
-  catch (e) { avisar(e.name === 'NotFoundError' ? 'No elegiste ningún equipo. Si no aparece, vinculalo primero en los ajustes de Bluetooth.' : 'No se pudo abrir el Bluetooth: ' + e.message) }
+  try { const p = await navigator.serial.requestPort({ allowedBluetoothServiceClassIds: [SPP], filters: [{ bluetoothServiceClassId: SPP }] }); await conectarA(await fichaDe(p)) }
+  catch (e) { avisar(e.name === 'NotFoundError' ? 'No se eligió ningún equipo. Si no aparece, fijate que GeoSprayDT esté vinculado en los ajustes de Bluetooth y que Chrome tenga el permiso Dispositivos cercanos.' : 'No se pudo abrir el Bluetooth: ' + e.message) }
 };
 const sesionBle = d => async (c, listo) => {
   const fin = new Promise(r => d.addEventListener('gattserverdisconnected', r, { once: true }));
