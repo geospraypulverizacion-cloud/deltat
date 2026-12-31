@@ -81,7 +81,7 @@ ol{padding-left:22px}li{margin:7px 0}
   <button class="btn s" id="iver">Ver medición</button>
   <button class="btn s" id="iinst" hidden>Instalar en el teléfono</button>
   <p class="n" id="iest0" hidden role="status"></p>
-  <p class="n">Versión web 3.0</p>
+  <p class="n">Versión web 3.1</p>
 </section>
 <section id="medicion" hidden>
   <div class="dial" id="gdt"><button class="ic" id="campana" aria-label="Alarma"></button></div>
@@ -135,6 +135,11 @@ ol{padding-left:22px}li{margin:7px 0}
 </main>
 <div id="chau" hidden><img src="logo.png" alt="Delta T GeoSpray"><h2>El equipo quedó desconectado</h2><p>Ya podés cerrar la app.</p><button class="btn" id="volver">Volver a entrar</button></div>
 <dialog id="dnom" aria-labelledby="dtit"><form method="dialog" id="fnom"><h2 id="dtit" style="margin-top:0">Nombre del lote</h2><input id="inom" maxlength="60" aria-label="Nombre del lote" autocomplete="off"><button class="btn v">Guardar</button></form></dialog>
+<dialog id="dbor" aria-labelledby="btit"><form method="dialog">
+  <h2 id="btit" style="margin-top:0">¿Borrar este lote?</h2>
+  <p id="bnom" style="font-weight:700;margin-bottom:6px"></p>
+  <p class="n" style="margin-bottom:18px">Se borra del teléfono y no se puede recuperar.</p>
+  <button class="btn r" value="si">Sí, borrar</button><button class="btn s" value="no" autofocus>Cancelar</button></form></dialog>
 <dialog id="dimg" aria-label="Imagen del lote"><p id="iest">Armando la imagen</p><img id="iprev" alt="Resumen del lote con mapa y viento" hidden><button class="btn v" id="icomp" hidden>Compartir</button><button class="btn s" id="iguar" hidden>Guardar en el teléfono</button><button class="btn s" id="icerr">Cerrar</button></dialog>
 <div id="aviso" role="alert" hidden></div>
 <script src="config.js"></script>
@@ -544,7 +549,7 @@ async function listar() {
 $('lista').onclick = async e => {
   const b = e.target.closest('[data-a]'); if (!b) return; let d = lotes[b.dataset.i]; if (lote?.d.id === d.id) d = lote.d;
   if (b.dataset.a === 'ver') { lotId = d.id; ir('lote') }
-  if (b.dataset.a === 'bor') { if (b.dataset.s) { await op('readwrite', s => s.delete(d.id)); listar() } else { b.dataset.s = 1; b.textContent = '¿Borrar?'; b.style.color = '#c81e1e' } }
+  if (b.dataset.a === 'bor') { borId = d.id; $('bnom').textContent = d.nombre; $('dbor').returnValue = ''; $('dbor').showModal() }
   if (b.dataset.a === 'img') { cual = 'i'; exportar(d) }
 };
 /* ---------- imagen para compartir (1080 de ancho) ---------- */
@@ -623,6 +628,14 @@ async function exportar(d, vista) {
     $('iest').hidden = true; $('iprev').hidden = $('iguar').hidden = false; $('icomp').hidden = !navigator.canShare?.({ files: [archivo] });
   } catch (e) { console.warn(e); $('iest').textContent = 'No se pudo armar la imagen. Probá otra vez.' }
 }
+let borId = null;
+$('dbor').onclose = async () => {
+  if ($('dbor').returnValue !== 'si' || borId == null) return;
+  const id = borId; borId = null;
+  try { await op('readwrite', s => s.delete(id)); avisar('Lote borrado.') } catch { avisar('No se pudo borrar el lote.') }
+  if (lotId === id && !$('lote').hidden) return ir('archivos');
+  listar();
+};
 $('icomp').onclick = async () => { try { await navigator.share({ files: [archivo] }) } catch (e) { if (e.name !== 'AbortError') avisar('No se pudo compartir. Probá con Guardar en el teléfono.') } };
 $('iguar').onclick = () => { const a = document.createElement('a'); a.href = imgUrl; a.download = archivo.name; a.click(); $('iest').hidden = false; $('iest').textContent = 'Guardada en Descargas.' };
 $('icerr').onclick = () => $('dimg').close();
