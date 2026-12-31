@@ -77,7 +77,7 @@ ol{padding-left:22px}li{margin:7px 0}
   <button class="btn" id="iconectar">Conectar equipo</button>
   <button class="btn s" id="iver">Ver medición</button>
   <button class="btn s" id="iinst" hidden>Instalar en el teléfono</button>
-  <p class="n">Versión web 1.8</p>
+  <p class="n">Versión web 1.9</p>
 </section>
 <section id="medicion" hidden>
   <div class="dial" id="gdt"><button class="ic" id="campana" aria-label="Alarma"></button></div>
@@ -108,15 +108,13 @@ ol{padding-left:22px}li{margin:7px 0}
   <h2>Mis equipos</h2><div id="equipos"></div>
   <button class="btn" id="cclas">Buscar equipo</button>
   <p class="n">Se abre la lista de equipos vinculados al teléfono. Elegí GeoSprayDT. Si no aparece, vinculalo primero en los ajustes de Bluetooth del teléfono.</p>
-  <button class="btn s" id="cble">Buscar equipo BLE</button>
-  <p class="n">Solo para equipos con el programa nuevo, que aparecen como GeoSprayDT-XXXX.</p>
   <button class="btn s" id="bdemo">Ver demostración</button>
   <h2>Lo que llega del equipo</h2><pre id="crudo" class="n" style="white-space:pre-wrap;overflow-wrap:anywhere;background:#f3f4f7;padding:12px;border-radius:8px;min-height:60px">Todavía no llegó nada.</pre>
 </section>
 <section id="ayuda" hidden>
   <h2>Primera vez</h2><ol><li>Abrí la app con Chrome en Android y tocá Instalar en el teléfono.</li><li>Encendé el equipo Delta T y vinculalo en los ajustes de Bluetooth del teléfono.</li><li>En Dispositivos tocá Buscar equipo y elegí GeoSprayDT. La próxima vez se conecta solo.</li><li>Aceptá el permiso de ubicación para ver el viento y el pronóstico.</li></ol>
   <h2>Qué significa cada color</h2><p id="azonas"></p>
-  <h2>Viento y próximas horas</h2><p>Vienen de OpenWeatherMap para la posición del teléfono. Son datos de un modelo, no una medición en el lote. Antes de aplicar, medí el viento en el lugar.</p>
+  <h2>Viento y próximas horas</h2><p>Vienen de OpenWeatherMap para la posición del teléfono. Se consultan al abrir la app y después cada 20 minutos. Son datos de un modelo, no una medición en el lote. Antes de aplicar, medí el viento en el lugar.</p>
   <h2>Grabar lote</h2><p>Guarda una medición cada 10 segundos. Al terminar le ponés nombre y ves las condiciones de inicio y fin, y el viento sobre el mapa. Dejá la app abierta: con la pantalla apagada o en otra app, Android puede cortar la grabación.</p>
 </section>
 <section id="ajustes" hidden><form id="faj">
@@ -236,7 +234,6 @@ $('campana').onclick = () => { alarma = !alarma; poner('alarma', alarma); campan
 /* ---------- Bluetooth ---------- */
 // Hay que pedir SOLO puertos Bluetooth: si no, Chrome en Android no solicita el permiso y la lista sale vacia
 const SPP = '00001101-0000-1000-8000-00805f9b34fb';
-const UART = '6e400001-b5a3-f393-e0a9-e50e24dcca9e', UTX = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
 const espera = ms => new Promise(r => setTimeout(r, ms));
 async function desconectar() { const c = con; con = null; if (c) { c.vivo = false; try { await c.cortar?.() } catch {} } trama.reiniciar(); ult = null; pintar() }
 async function mantener(c, sesion) {                       // si se corta, vuelve a conectar solo
@@ -259,45 +256,31 @@ $('cclas').onclick = async () => {
   try { const p = await navigator.serial.requestPort({ allowedBluetoothServiceClassIds: [SPP], filters: [{ bluetoothServiceClassId: SPP }] }); await conectarA(await fichaDe(p)) }
   catch (e) { avisar(e.name === 'NotFoundError' ? 'No se eligió ningún equipo. Si no aparece, fijate que GeoSprayDT esté vinculado en los ajustes de Bluetooth y que Chrome tenga el permiso Dispositivos cercanos.' : 'No se pudo abrir el Bluetooth: ' + e.message) }
 };
-const sesionBle = d => async (c, listo) => {
-  const fin = new Promise(r => d.addEventListener('gattserverdisconnected', r, { once: true }));
-  c.cortar = () => d.gatt.disconnect();
-  try {
-    const s = await (await d.gatt.connect()).getPrimaryService(UART), ch = await s.getCharacteristic(UTX), td = new TextDecoder();
-    ch.oncharacteristicvaluechanged = e => entra(td.decode(e.target.value));
-    await ch.startNotifications(); if (!c.vivo) return; listo(); await fin;
-  } finally { if (d.gatt.connected) d.gatt.disconnect() }
-};
-$('cble').onclick = async () => {
-  if (!navigator.bluetooth) return avisar('Este navegador no tiene Bluetooth BLE. Abrí la app con Chrome en Android.');
-  try { const d = await navigator.bluetooth.requestDevice({ filters: [{ namePrefix: 'GeoSpray' }, { services: [UART] }], optionalServices: [UART] }); if (!bles.includes(d)) bles.push(d); await conectarA(await fichaDe(d)) }
-  catch (e) { avisar(e.name === 'NotFoundError' ? 'No elegiste ningún equipo.' : 'No se pudo usar el Bluetooth: ' + e.message) }
-};
 /* Lista de equipos. Chrome no informa el nombre en Bluetooth clasico: con mas de uno se numeran. */
-const bles = []; let fichas = [];
+let fichas = [];
 async function armarFichas() {
   const ps = navigator.serial ? await navigator.serial.getPorts().catch(() => []) : [];
-  if (con?.ref && con.tipo === 'serie' && !ps.includes(con.ref)) ps.push(con.ref);
-  return fichas = [...ps.map((r, i) => ({ ref: r, i, tipo: 'serie', nombre: 'GeoSprayDT' + (ps.length > 1 ? ' ' + (i + 1) : '') })), ...bles.map(r => ({ ref: r, tipo: 'ble', nombre: r.name || 'GeoSprayDT' }))];
+  if (con?.ref && !ps.includes(con.ref)) ps.push(con.ref);
+  return fichas = ps.map((r, i) => ({ ref: r, i, nombre: 'GeoSprayDT' + (ps.length > 1 ? ' ' + (i + 1) : '') }));
 }
-const fichaDe = async r => (await armarFichas()).find(f => f.ref === r) || { ref: r, tipo: r.gatt ? 'ble' : 'serie', nombre: r.name || 'GeoSprayDT' };
-async function conectarA(f) { poner('modo', f.tipo === 'serie' ? { serie: f.i ?? 0 } : null); mantener({ ...f, listo: false }, f.tipo === 'serie' ? sesionSerie(f.ref) : sesionBle(f.ref)); ir('medicion') }
+const fichaDe = async r => (await armarFichas()).find(f => f.ref === r) || { ref: r, nombre: 'GeoSprayDT' };
+async function conectarA(f) { poner('modo', { serie: f.i ?? 0 }); mantener({ ...f, listo: false }, sesionSerie(f.ref)); ir('medicion') }
 async function verEquipos() {
   await armarFichas();
   $('equipos').innerHTML = fichas.length ? fichas.map((f, i) => { const a = con?.ref === f.ref, ok = a && con.listo;
-    return `<div class="eq ${ok ? 'ok' : a ? 'esp' : ''}"><i></i><div><b>${esc(f.nombre)}</b><span class="n">${ok ? 'Conectado' : a ? 'Conectando' : 'Desconectado'}. ${f.tipo === 'ble' ? 'BLE' : 'Bluetooth clásico'}</span></div><button class="btn ${a ? 'r' : ''}" data-e="${i}">${a ? 'Desconectar' : 'Conectar'}</button><button class="olv" data-o="${i}">Quitar de la lista</button></div>` }).join('') : '<p>Todavía no agregaste ningún equipo. Tocá Buscar equipo.</p>';
+    return `<div class="eq ${ok ? 'ok' : a ? 'esp' : ''}"><i></i><div><b>${esc(f.nombre)}</b><span class="n">${ok ? 'Conectado' : a ? 'Conectando' : 'Desconectado'}</span></div><button class="btn ${a ? 'r' : ''}" data-e="${i}">${a ? 'Desconectar' : 'Conectar'}</button><button class="olv" data-o="${i}">Quitar de la lista</button></div>` }).join('') : '<p>Todavía no agregaste ningún equipo. Tocá Buscar equipo.</p>';
 }
 $('equipos').onclick = async e => {
   const c = e.target.closest('[data-e]'), o = e.target.closest('[data-o]'), f = fichas[(c || o)?.dataset[c ? 'e' : 'o']]; if (!f) return;
   const act = con?.ref === f.ref;
   if (c && !act) return conectarA(f);
   if (act) { poner('modo', null); await desconectar() }
-  if (o) { try { await f.ref.forget?.() } catch {} const k = bles.indexOf(f.ref); if (k >= 0) bles.splice(k, 1) }
+  if (o) { try { await f.ref.forget?.() } catch {} }
   verEquipos();
 };
 async function reconectar() {
   const m = leer('modo'); if (m?.serie == null || !navigator.serial) return;
-  const fs = await armarFichas(), f = fs.find(x => x.tipo === 'serie' && x.i === m.serie);
+  const fs = await armarFichas(), f = fs.find(x => x.i === m.serie);
   if (f && !con && !demoT) mantener({ ...f, listo: false }, sesionSerie(f.ref));
 }
 let wl; async function despierto() { try { if ((con || lote) && document.visibilityState === 'visible') wl = await navigator.wakeLock?.request('screen') } catch {} }
@@ -305,6 +288,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 
 /* ---------- viento y pronóstico (OpenWeatherMap) ---------- */
 const RUM = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'], rumbo = g => g == null ? '--' : RUM[Math.round(g / 45) % 8];
+const CADA = 20 * 60000;                                    // cada cuanto se consulta el viento y el pronostico
 let pidiendo = null, intento = 0, pos = null, vigia = null;
 function seguir(si) { if (vigia != null) { navigator.geolocation.clearWatch(vigia); vigia = null } if (si && !demoT && navigator.geolocation) vigia = navigator.geolocation.watchPosition(p => pos = { ts: Date.now(), lat: p.coords.latitude, lon: p.coords.longitude }, () => {}, { enableHighAccuracy: true, maximumAge: 10000 }) }
 const viento = () => clima && Date.now() - clima.ts < 1800000 ? { v: clima.v, dir: clima.dir, raf: clima.raf } : { v: null, dir: null, raf: null };
@@ -314,13 +298,13 @@ function verClima() {
   const c = clima && Date.now() - clima.ts < 3600000 ? clima : null;
   $('vv').textContent = c ? Math.round(c.v) : '--'; $('vd').textContent = c ? rumbo(c.dir) : '--';
   $('flecha').style.transform = `rotate(${(c?.dir ?? 90) + 180}deg)`; $('flecha').style.opacity = c?.dir != null ? 1 : .25;
-  if (c) nota(`${c.raf != null ? 'Ráfagas de ' + Math.round(c.raf) + ' km/h. ' : ''}${c.lugar ? c.lugar + ', ' : ''}${hora(c.ts)}. Dato de ${c.demo ? 'ejemplo' : 'OpenWeatherMap'}.`);
+  if (c) nota(`${c.raf != null ? 'Ráfagas de ' + Math.round(c.raf) + ' km/h. ' : ''}${c.lugar ? c.lugar + ', ' : ''}${hora(c.ts)}`);
   $('pron').innerHTML = c?.pr?.length ? c.pr.map(p => `<div class="fila"><span>${hora(p.ts)}</span><span class="d" style="background:${zona(p.dt) === 'r' ? '#ff8a80' : COL[zona(p.dt)]}">ΔT ${num(p.dt)}</span><span>${Math.round(p.v)} km/h ${rumbo(p.dir)}, ${Math.round(p.t)}° ${Math.round(p.h)}%</span><span class="n">${Math.round(p.ll * 100)}% lluvia</span></div>`).join('') + '<p class="n">Delta T calculado con la temperatura y humedad del pronóstico.</p>' : '<p class="n">Aparece cuando hay ubicación e internet.</p>';
 }
 const hora = t => new Date(t).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false });
 function pedirClima(ya) { return pidiendo ??= traerClima(ya).finally(() => pidiendo = null) }
 async function traerClima(ya) {
-  if (demoT || (!ya && (Date.now() - intento < 60000 || clima && Date.now() - clima.ts < 600000))) return;
+  if (demoT || (!ya && (Date.now() - intento < 180000 || clima && Date.now() - clima.ts < CADA))) return;
   if (!clave()) { nota('El viento todavía no está configurado.'); return }
   intento = Date.now(); if (!clima) nota('Buscando el viento en tu posición');
   try {
@@ -334,7 +318,7 @@ async function traerClima(ya) {
       pr: (f?.list || []).slice(0, 8).map(x => ({ ts: x.dt * 1000, t: x.main.temp, h: x.main.humidity, dt: calcularDeltaT(x.main.temp, x.main.humidity), v: x.wind.speed * 3.6, dir: x.wind.deg, ll: x.pop || 0 })) };
     poner('clima', clima); verClima();
   } catch (e) {
-    const m = e.http === 401 ? 'OpenWeatherMap rechazó la clave. Si es nueva, puede tardar unas horas en activarse.' : e.http === 429 ? 'Se pasó el límite de consultas de OpenWeatherMap.' : e.code === 1 ? 'Falta el permiso de ubicación para buscar el viento.' : e.code ? 'No encuentro la posición del teléfono. Revisá que el GPS esté prendido.' : 'No pude consultar OpenWeatherMap. Revisá internet.';
+    const m = e.http === 401 ? 'La clave del servicio de viento no fue aceptada. Si es nueva, puede tardar unas horas en activarse.' : e.http === 429 ? 'Se alcanzó el límite de consultas del viento. Vuelve solo más tarde.' : e.code === 1 ? 'Falta el permiso de ubicación para buscar el viento.' : e.code ? 'No encuentro la posición del teléfono. Revisá que el GPS esté prendido.' : 'No se pudo consultar el viento. Revisá internet.';
     if (!demoT) { verClima(); nota(m) }
   }
 }
@@ -373,12 +357,12 @@ function terminar() {
 $('grabar').onclick = async () => {
   if (lote) {
     const d = terminar(); await guardar(d); lotId = d.id; ir('lote'); pedirNombre(d);
-    pedirClima(true).then(() => cambiar(d.id, x => Object.assign(x.c1, viento(), x.c1.lat == null ? donde() : {}))); return;
+    pedirClima().then(() => cambiar(d.id, x => Object.assign(x.c1, viento(), x.c1.lat == null ? donde() : {}))); return;
   }
   const id = Date.now(); seguir(true);
   const d = { id, nombre: 'Lote ' + new Date(id).toLocaleDateString('es-AR') + ' ' + hora(id), fin: null, demo: !!demoT, c0: foto(), m: [muestra()] };
   lote = { t0: ult.ts, d }; botonLote(); despierto(); navigator.storage?.persist?.(); guardar(d);
-  pedirClima(true).then(() => cambiar(id, x => Object.assign(x.c0, viento(), donde())));
+  pedirClima().then(() => cambiar(id, x => Object.assign(x.c0, viento(), donde())));
 };
 let nomId; function pedirNombre(d) { nomId = d.id; $('inom').value = d.nombre; $('dnom').showModal(); $('inom').select() }
 $('fnom').onsubmit = () => { const n = $('inom').value.trim(), id = nomId; if (n) cambiar(id, x => x.nombre = n).then(() => $('archivos').hidden || listar()) };
@@ -562,6 +546,6 @@ function demo(si) {
 $('bdemo').onclick = async () => { if (demoT) return demo(false), pedirClima(); await desconectar(); demo(true); ir('medicion') };
 let inst; addEventListener('beforeinstallprompt', e => { e.preventDefault(); inst = e; $('iinst').hidden = false }); $('iinst').onclick = () => { inst?.prompt(); $('iinst').hidden = true };
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
-clima = leer('clima', null); dibujarRelojes(); campana(); verClima(); pintar(); ruta(); reconectar().catch(() => {});
+clima = leer('clima', null); dibujarRelojes(); campana(); verClima(); pintar(); ruta(); if (clave()) pedirClima(true); reconectar().catch(() => {});
 setInterval(() => { pintar(); if (!$('medicion').hidden) { pedirClima(); if (!fresco()) curva() } else if (lote) pedirClima() }, 5000);
 </script></body></html>
