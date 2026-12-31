@@ -78,7 +78,7 @@ ol{padding-left:22px}li{margin:7px 0}
   <button class="btn" id="iconectar">Conectar equipo</button>
   <button class="btn s" id="iver">Ver medición</button>
   <button class="btn s" id="iinst" hidden>Instalar en el teléfono</button>
-  <p class="n">Versión web 2.3</p>
+  <p class="n">Versión web 2.4</p>
 </section>
 <section id="medicion" hidden>
   <div class="dial" id="gdt"><button class="ic" id="campana" aria-label="Alarma"></button></div>
@@ -306,6 +306,7 @@ function verClima() {
   $('vv').textContent = c ? Math.round(c.v) : '--'; $('vd').textContent = c ? rumbo(c.dir) : '--';
   $('flecha').style.transform = `rotate(${(c?.dir ?? 90) + 180}deg)`; $('flecha').style.opacity = c?.dir != null ? 1 : .25;
   const min = c ? Math.round((t - c.ts) / 60000) : 0;
+  if (demoT) return nota(c ? `Ráfagas de ${Math.round(c.raf)} km/h. Dato de ejemplo.` : '');
   nota(c ? `${c.raf != null ? 'Ráfagas de ' + Math.round(c.raf) + ' km/h. ' : ''}${c.lugar ? c.lugar + ', ' : ''}${min < 3 ? 'recién medido' : 'hace ' + min + ' min'}.${ultError ? ' ' + ultError : ''}`
     : ultError || (clima ? 'El viento guardado quedó viejo. Se actualiza solo cuando haya internet.' : ''));
   $('pron').innerHTML = pr?.length ? pr.map(p => `<div class="fila"><span>${hora(p.ts)}</span><span class="d" style="background:${zona(p.dt) === 'r' ? '#ff8a80' : COL[zona(p.dt)]}">ΔT ${num(p.dt)}</span><span>${Math.round(p.v)} km/h ${rumbo(p.dir)}, ${Math.round(p.t)}° ${Math.round(p.h)}%</span><span class="n">${Math.round(p.ll * 100)}% lluvia</span></div>`).join('') + '<p class="n">Delta T calculado con la temperatura y humedad del pronóstico.</p>' : '<p class="n">Aparece cuando hay ubicación e internet.</p>';
@@ -551,6 +552,7 @@ $('faj').onsubmit = e => { e.preventDefault(); const z = [1, 2, 3].map(i => +$('
 function demo(si) {
   clearInterval(demoT); demoT = null; if (lote) guardar(terminar()); ult = null; hist = [];
   if (si) {
+    ultError = '';
     const f = s => { const t = 24 + 2.500 * Math.sin(s / 170), h = 52 - 9 * Math.sin(s / 170 + .4) + Math.sin(s / 7); return { t: +t.toFixed(1), h: Math.round(h), dt: +calcularDeltaT(t, h).toFixed(1) } };
     const a = Date.now(); let s = 0; for (let i = 540; i > 0; i -= 2) hist.push({ ...f(-i), ts: a - i * 1000 });
     clima = { demo: 1, ts: a, lat: -33.86, lon: -61.05, lugar: '', v: 11, dir: 45, raf: 19, pr: [[25, 50], [29, 38], [31, 31], [27, 45], [22, 63], [18, 80], [16, 88], [20, 70]].map(([t, h], i) => ({ ts: Math.ceil(a / 108e5) * 108e5 + i * 108e5, t, h, dt: calcularDeltaT(t, h), v: 9 + 3 * (i % 4), dir: 45 + 20 * i, ll: i > 4 ? .3 : 0 })) };
