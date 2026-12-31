@@ -81,7 +81,7 @@ ol{padding-left:22px}li{margin:7px 0}
   <button class="btn s" id="iver">Ver medición</button>
   <button class="btn s" id="iinst" hidden>Instalar en el teléfono</button>
   <p class="n" id="iest0" hidden role="status"></p>
-  <p class="n">Versión web 2.6</p>
+  <p class="n">Versión web 2.7</p>
 </section>
 <section id="medicion" hidden>
   <div class="dial" id="gdt"><button class="ic" id="campana" aria-label="Alarma"></button></div>
@@ -214,7 +214,7 @@ let eqK = null;
 function pintar() {
   const m = ult, viva = fresco(), z = zona(m?.dt);
   marcar('gdt', m?.dt, 18, 1); marcar('gt', m?.t, 50, m && m.t % 1 ? 1 : 0); marcar('gh', m?.h, 100, 0);
-  $('cond').textContent = z ? TXT[z] : m ? 'Temperatura fuera de rango' : con || demoT ? '' : 'Conectá el equipo para medir';
+  $('cond').textContent = z ? TXT[z] : m ? 'Temperatura fuera de rango' : con?.listo ? 'Conectado. Esperando datos del equipo.' : con || demoT ? '' : 'Conectá el equipo para medir';
   const co = deltaTCorregido(m?.dt, viento().v), a2 = document.querySelector('#gdt .a2');
   a2.setAttribute('visibility', co ? 'visible' : 'hidden'); if (co) a2.style.transform = `rotate(${Math.min(1, co.dt / 18) * 250 - 125}deg)`;
   $('corr').hidden = !co; if (co) $('corr').lastElementChild.textContent = `Corregido por viento: ${num(co.dt)} (${CORTO[zona(co.dt)]})`;
@@ -222,7 +222,7 @@ function pintar() {
   const e = $('estado'); e.className = demoT || con?.listo ? 'ok' : con ? 'esp' : '';
   e.lastElementChild.textContent = demoT ? 'Demo' : con?.listo ? 'Conectado' : con ? 'Conectando' : 'Sin equipo';
   $('dinfo').textContent = con ? (con.listo ? 'Conectado a ' : 'Conectando con ') + con.nombre + '.' : 'No hay ningún equipo conectado.';
-  const k = (con ? con.nombre + con.listo : '') + !!viva; if (k !== eqK) { eqK = k; verEquipos() }
+  const k = (con ? con.nombre + con.listo : '') + !!viva; if (k !== eqK) { eqK = k; if (!$('dispositivos').hidden) verEquipos() }
   $('bdemo').textContent = demoT ? 'Salir de la demostración' : 'Ver demostración'; $('demo').hidden = !demoT;
   $('grabar').disabled = !lote && !viva;
 }
@@ -246,20 +246,30 @@ $('campana').onclick = () => { alarma = !alarma; poner('alarma', alarma); campan
 // Hay que pedir SOLO puertos Bluetooth: si no, Chrome en Android no solicita el permiso y la lista sale vacia
 const SPP = '00001101-0000-1000-8000-00805f9b34fb';
 const espera = ms => new Promise(r => setTimeout(r, ms));
-async function desconectar() { const c = con; con = null; if (c) { c.vivo = false; try { await c.cortar?.() } catch {} } trama.reiniciar(); ult = null; pintar() }
+async function desconectar() { generacion++; const c = con; con = null; if (c) { c.vivo = false; c.auto = false; try { await c.cortar?.() } catch {} } $('iest0').hidden = true; trama.reiniciar(); ult = null; pintar() }
+let generacion = 0;
 async function mantener(c, sesion) {                       // si se corta, vuelve a conectar solo
   if (demoT) demo(false);
-  await desconectar(); con = c; c.vivo = true; hist = []; let fallas = 0; pintar();
-  while (c.vivo) {
+  await desconectar();
+  const mia = ++generacion;                                // si entra otra conexion o se desconecta, esta se abandona
+  con = c; c.vivo = true; hist = []; let fallas = 0; pintar();
+  while (c.vivo && mia === generacion) {
     try { await sesion(c, () => { c.listo = true; fallas = 0; trama.reiniciar(); pintar(); despierto(); if (c.auto) { c.auto = false; $('iest0').hidden = true; if (enInicio()) ir('medicion') } }) } catch (e) { console.warn(e) }
-    c.listo = false; if (!c.vivo) return;
+    c.listo = false; if (!c.vivo || mia !== generacion) return;
     fallas++;
+    if (c.fatal) { c.vivo = false; if (con === c) { con = null; poner('modo', null); pintar(); verEquipos() } $('iest0').hidden = true; return avisar(c.fatal) }
     if (c.auto) $('iest0').textContent = fallas < 3 ? 'Buscando tu equipo…' : 'No aparece el equipo. Fijate que esté encendido y vinculado por Bluetooth.';
     pintar(); await espera(Math.min(2000 * fallas, 10000));
   }
 }
 const sesionSerie = p => async (c, listo) => {
-  await p.open({ baudRate: 9600 }); let r; const td = new TextDecoder();
+  try { await p.open({ baudRate: 9600 }) }
+  catch (e) {                                              // ya abierto: se sigue usando; permiso perdido: no se insiste
+    if (e.name === 'NotFoundError') { c.fatal = 'El equipo ya no está disponible. Volvé a agregarlo en Dispositivos.'; throw e }
+    if (e.name === 'SecurityError') { c.fatal = 'Chrome no tiene permiso para usar el equipo. Revisá Dispositivos cercanos en los ajustes del teléfono.'; throw e }
+    if (e.name !== 'InvalidStateError') throw e;
+  }
+  let r; const td = new TextDecoder();
   try { r = p.readable.getReader(); c.cortar = () => r.cancel(); listo(); if (!c.vivo) return; for (;;) { const { value, done } = await r.read(); if (done) return; entra(td.decode(value, { stream: true })) } }
   finally { try { r?.releaseLock() } catch {} await p.close().catch(() => {}) }
 };
@@ -299,7 +309,7 @@ async function reconectar() {
   if (salto) { $('iest0').textContent = 'Conectando con tu equipo…'; $('iest0').hidden = false }
   mantener({ ...f, listo: false, auto: salto }, sesionSerie(f.ref));
 }
-let wl; async function despierto() { try { if ((con || lote) && document.visibilityState === 'visible') wl = await navigator.wakeLock?.request('screen') } catch {} }
+let wl; async function despierto() { try { if ((con || lote) && document.visibilityState === 'visible' && !wl?.released) { if (wl) { try { await wl.release() } catch {} } wl = await navigator.wakeLock?.request('screen') } } catch {} }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { despierto(); pedirClima() } else if (lote) guardar(lote.d) });
 
 /* ---------- viento y pronóstico (OpenWeatherMap) ---------- */
@@ -320,7 +330,7 @@ function verClima() {
   if (demoT) nota(c ? `Ráfagas de ${Math.round(c.raf)} km/h. Dato de ejemplo.` : '');
   else nota(c ? `${c.raf != null ? 'Ráfagas de ' + Math.round(c.raf) + ' km/h. ' : ''}${c.lugar ? c.lugar + ', ' : ''}${min < 3 ? 'recién medido' : 'hace ' + min + ' min'}.${ultError ? ' ' + ultError : ''}`
     : ultError || (clima ? 'El viento guardado quedó viejo. Se actualiza solo cuando haya internet.' : ''));
-  $('pron').innerHTML = pr?.length ? pr.map(p => `<div class="fila"><span>${hora(p.ts)}</span><span class="d" style="background:${zona(p.dt) === 'r' ? '#ff8a80' : COL[zona(p.dt)]}">ΔT ${num(p.dt)}</span><span>${Math.round(p.v)} km/h ${rumbo(p.dir)}, ${Math.round(p.t)}° ${Math.round(p.h)}%</span><span class="n">${Math.round(p.ll * 100)}% lluvia</span></div>`).join('') + '<p class="n">Delta T calculado con la temperatura y humedad del pronóstico.</p>' : '<p class="n">Aparece cuando hay ubicación e internet.</p>';
+  $('pron').innerHTML = pr?.length ? pr.map(p => `<div class="fila"><span>${hora(p.ts)}</span><span class="d" style="background:${zona(p.dt) === 'r' ? '#ff8a80' : COL[zona(p.dt)] || '#d9dce3'}">ΔT ${num(p.dt)}</span><span>${Math.round(p.v)} km/h ${rumbo(p.dir)}, ${Math.round(p.t)}° ${Math.round(p.h)}%</span><span class="n">${Math.round(p.ll * 100)}% lluvia</span></div>`).join('') + '<p class="n">Delta T calculado con la temperatura y humedad del pronóstico.</p>' : '<p class="n">Aparece cuando hay ubicación e internet.</p>';
 }
 const hora = t => new Date(t).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false });
 function pedirClima(ya) { return pidiendo ??= traerClima(ya).finally(() => pidiendo = null) }
@@ -384,6 +394,7 @@ $('grabar').onclick = async () => {
     const d = terminar(); await guardar(d); lotId = d.id; ir('lote'); pedirNombre(d);
     pedirClima().then(() => cambiar(d.id, x => Object.assign(x.c1, viento(), x.c1.lat == null ? donde() : {}))); return;
   }
+  if (!ult) return avisar('Todavía no hay ninguna lectura del equipo.');
   const id = Date.now(); seguir(true);
   const d = { id, nombre: 'Lote ' + new Date(id).toLocaleDateString('es-AR') + ' ' + hora(id), fin: null, demo: !!demoT, c0: foto(), m: [muestra()] };
   lote = { t0: ult.ts, d }; botonLote(); despierto(); navigator.storage?.persist?.(); guardar(d);
