@@ -78,7 +78,7 @@ ol{padding-left:22px}li{margin:7px 0}
   <button class="btn" id="iconectar">Conectar equipo</button>
   <button class="btn s" id="iver">Ver medición</button>
   <button class="btn s" id="iinst" hidden>Instalar en el teléfono</button>
-  <p class="n">Versión web 2.1</p>
+  <p class="n">Versión web 2.2</p>
 </section>
 <section id="medicion" hidden>
   <div class="dial" id="gdt"><button class="ic" id="campana" aria-label="Alarma"></button></div>
@@ -115,7 +115,7 @@ ol{padding-left:22px}li{margin:7px 0}
 <section id="ayuda" hidden>
   <h2>Primera vez</h2><ol><li>Abrí la app con Chrome en Android y tocá Instalar en el teléfono.</li><li>Encendé el equipo Delta T y vinculalo en los ajustes de Bluetooth del teléfono.</li><li>En Dispositivos tocá Buscar equipo y elegí GeoSprayDT. La próxima vez se conecta solo.</li><li>Aceptá el permiso de ubicación para ver el viento y el pronóstico.</li></ol>
   <h2>Qué significa cada color</h2><p id="azonas"></p>
-  <h2>Delta T corregido por viento</h2><p>La aguja azul es el Delta T que mide el equipo. La violeta suma el efecto del viento, que hace evaporar la gota más rápido: muestra qué Delta T sin viento la secaría en el mismo tiempo.</p><p>Usa la tabla del INTA Oliveros, de 0 a 15 km/h, con el viento del servicio llevado de 10 a 2 metros de altura. Con más viento muestra el valor mínimo posible. Es una referencia: el viento viene de un modelo, no de un sensor en el lote. La alarma usa el corregido y, si no hay dato de viento, el medido. El cartel principal muestra la condición del medido.</p>
+  <h2>Delta T corregido por viento</h2><p>La aguja azul es el Delta T que mide el equipo. La violeta suma el efecto del viento, que hace evaporar la gota más rápido: muestra qué Delta T sin viento la secaría en el mismo tiempo.</p><p>Se calcula para una gota de 250 micrones, con el viento del servicio llevado de 10 a 2 metros de altura. Cuenta solo la evaporación, no la deriva: con viento fuerte mirá también la velocidad del viento. Es una referencia, porque el viento viene de un modelo y no de un sensor en el lote.</p><p>La alarma usa el corregido y, si no hay dato de viento, el medido. El cartel principal muestra la condición del medido.</p>
   <h2>Viento y próximas horas</h2><p>Vienen de OpenWeatherMap para la posición del teléfono. Se consultan al abrir la app y después cada 20 minutos. Son datos de un modelo, no una medición en el lote. Antes de aplicar, medí el viento en el lugar.</p>
   <h2>Grabar lote</h2><p>Guarda una medición cada 10 segundos. Al terminar le ponés nombre y ves las condiciones de inicio y fin, y el viento sobre el mapa. Dejá la app abierta: con la pantalla apagada o en otra app, Android puede cortar la grabación.</p>
 </section>
@@ -211,7 +211,7 @@ function pintar() {
   $('cond').textContent = z ? TXT[z] : m ? 'Temperatura fuera de rango' : con || demoT ? '' : 'Conectá el equipo para medir';
   const co = deltaTCorregido(m?.dt, viento().v), a2 = document.querySelector('#gdt .a2');
   a2.setAttribute('visibility', co ? 'visible' : 'hidden'); if (co) a2.style.transform = `rotate(${Math.min(1, co.dt / 18) * 250 - 125}deg)`;
-  $('corr').hidden = !co; if (co) $('corr').lastElementChild.textContent = `Corregido por viento: ${co.mas ? 'más de ' : ''}${num(co.dt)} (${CORTO[zona(co.dt)]})`;
+  $('corr').hidden = !co; if (co) $('corr').lastElementChild.textContent = `Corregido por viento: ${num(co.dt)} (${CORTO[zona(co.dt)]})`;
   edad(); $('medicion').classList.toggle('quieto', !!m && !viva);
   const e = $('estado'); e.className = demoT || con?.listo ? 'ok' : con ? 'esp' : '';
   e.lastElementChild.textContent = demoT ? 'Demo' : con?.listo ? 'Conectado' : con ? 'Conectando' : 'Sin equipo';
@@ -386,7 +386,7 @@ async function verLote() {
   $('lnom').textContent = d.nombre;
   $('lfec').textContent = new Date(d.id).toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + '. ' + (min < 60 ? min + ' minutos' : Math.floor(min / 60) + ' h ' + min % 60 + ' min') + ' de trabajo.' + (d.demo ? ' Es una demostración.' : '');
   const fl = (n, g) => `<tr><th scope="row">${n}</th><td>${i ? g(i) : '--'}</td><td>${f ? g(f) : '--'}</td></tr>`;
-  $('ltab').innerHTML = '<tr><th></th><th scope="col">Inicio</th><th scope="col">Fin</th></tr>' + fl('Hora', x => hora(x.ts)) + fl('Delta T', x => x.dt == null ? '--' : `<span style="background:${zona(x.dt) === 'r' ? '#ff8a80' : COL[zona(x.dt)]}">${num(x.dt)}</span>`) + fl('Corregido por viento', x => { const c = deltaTCorregido(x.dt, x.v); return c ? `<span style="background:${zona(c.dt) === 'r' ? '#ff8a80' : COL[zona(c.dt)]}">${c.mas ? '+' : ''}${num(c.dt)}</span>` : '--' }) + fl('Temperatura', x => num(x.t) + '°') + fl('Humedad', x => num(x.h, 0) + '%') + fl('Viento', x => x.v == null ? '--' : Math.round(x.v) + ' km/h ' + rumbo(x.dir)) + fl('Ráfagas', x => x.raf == null ? '--' : Math.round(x.raf) + ' km/h');
+  $('ltab').innerHTML = '<tr><th></th><th scope="col">Inicio</th><th scope="col">Fin</th></tr>' + fl('Hora', x => hora(x.ts)) + fl('Delta T', x => x.dt == null ? '--' : `<span style="background:${zona(x.dt) === 'r' ? '#ff8a80' : COL[zona(x.dt)]}">${num(x.dt)}</span>`) + fl('Corregido por viento', x => { const c = deltaTCorregido(x.dt, x.v); return c ? `<span style="background:${zona(c.dt) === 'r' ? '#ff8a80' : COL[zona(c.dt)]}">${num(c.dt)}</span>` : '--' }) + fl('Temperatura', x => num(x.t) + '°') + fl('Humedad', x => num(x.h, 0) + '%') + fl('Viento', x => x.v == null ? '--' : Math.round(x.v) + ' km/h ' + rumbo(x.dir)) + fl('Ráfagas', x => x.raf == null ? '--' : Math.round(x.raf) + ' km/h');
   const D = lim(d.m.map(x => x[3])); $('lres').textContent = `Delta T promedio ${num(D[1])}, entre ${num(D[0])} y ${num(D[2])}, en ${d.m.length} lecturas.`;
   await dibujarMapa(d, i, f);
 }
@@ -515,7 +515,7 @@ async function hacerImagen(d, vista) {
     const zo = zona(x.dt); caja(X + 24, Y + 86, A - 48, 118, 16, zo ? zo === 'r' ? '#f21313' : COL[zo] : '#d9dce3'); const ct = zo === 'r' ? '#fff' : '#111';
     F(36, 500); tx('Delta T', X + 50, Y + 158, ct); F(88, 700); tx(num(x.dt), X + A - 50, Y + 177, ct, 'right');
     const co = deltaTCorregido(x.dt, x.v); F(28); tx('Corregido por viento', X + 28, Y + 252, '#5c626d');
-    if (co) { const zc = zona(co.dt), tc = (co.mas ? '+' : '') + num(co.dt); F(38, 700); const lc = g.measureText(tc).width + 36; caja(X + A - 24 - lc, Y + 214, lc, 54, 12, zc === 'r' ? '#f21313' : COL[zc]); tx(tc, X + A - 42, Y + 255, zc === 'r' ? '#fff' : '#111', 'right') } else tx('--', X + A - 42, Y + 252, '#5c626d', 'right');
+    if (co) { const zc = zona(co.dt), tc = num(co.dt); F(38, 700); const lc = g.measureText(tc).width + 36; caja(X + A - 24 - lc, Y + 214, lc, 54, 12, zc === 'r' ? '#f21313' : COL[zc]); tx(tc, X + A - 42, Y + 255, zc === 'r' ? '#fff' : '#111', 'right') } else tx('--', X + A - 42, Y + 252, '#5c626d', 'right');
     F(28); tx('Temperatura', X + 28, Y + 320, '#5c626d'); tx('Humedad', X + 280, Y + 320, '#5c626d'); F(44, 700); tx(num(x.t) + '°', X + 28, Y + 367); tx(num(x.h, 0) + '%', X + 280, Y + 367);
     if (x.v != null) { F(34, 700); tx(`${Math.round(x.v)} km/h del ${rumbo(x.dir)}`, X + 84, Y + 423); if (x.dir != null) flecha(g, X + 50, Y + 412, x.dir + 180, 40, 7, '#1f8fee', null); if (x.raf != null) { F(26); tx(`ráf. ${Math.round(x.raf)}`, X + A - 28, Y + 422, '#5c626d', 'right') } }
     else { F(30); tx('Sin dato de viento', X + 28, Y + 423, '#5c626d') }

@@ -48,14 +48,13 @@ function calcularDeltaT(t, h) {
     + 0.00391838 * Math.pow(h, 1.5) * Math.atan(0.023101 * h) - 4.686035;
   return Math.max(0, t - tw);
 }
-// Delta T corregido por viento.
-// La vida de una gota es t = d2 / (Cte x Delta T) (Matthews, 1988, Cte = 80 sin viento). INTA EEA Oliveros publico
-// la Cte para cada velocidad de viento. El Delta T que evaporaria igual SIN viento es: Delta T x Cte(viento) / 80.
-const CTE_INTA = [80, 82.41, 84.77, 86.32, 87.87, 92.6, 96.3, 98.03, 108, 113.49, 119.3, 132.27, 145.3, 170.65, 196.2, 221.3];
+// Delta T corregido por viento: el Delta T que, sin viento, secaria la gota en el mismo tiempo.
+// Solo evaporacion (no suma la deriva). Ventilacion de una gota, Ranz y Marshall (1952): 1 + 0,3 Re^0,5 Sc^(1/3).
+// Se toma una gota de 250 micrones que cae a 0,94 m/s; el viento se suma en forma perpendicular a la caida.
 const VIENTO_A_2M = 0.748;   // el servicio da el viento a 10 m; esto lo lleva a 2 m (FAO 56, ec. 47)
 function deltaTCorregido(dt, v10) {
   if (dt == null || v10 == null) return null;
-  const v = v10 * VIENTO_A_2M, w = Math.min(15, v), i = Math.min(14, Math.floor(w));
-  return { dt: Math.round(dt * (CTE_INTA[i] + (CTE_INTA[i + 1] - CTE_INTA[i]) * (w - i)) / 80 * 10) / 10, mas: v > 15 };
+  const caida = 0.94, vent = u => 1 + 0.3 * Math.sqrt(u * 250e-6 / 1.55e-5) * Math.cbrt(0.6);
+  return { dt: Math.round(dt * vent(Math.hypot(v10 * VIENTO_A_2M / 3.6, caida)) / vent(caida) * 10) / 10 };
 }
 if (typeof module !== 'undefined') module.exports = { Trama, calcularDeltaT, deltaTCorregido };
