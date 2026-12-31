@@ -81,7 +81,7 @@ ol{padding-left:22px}li{margin:7px 0}
   <button class="btn s" id="iver">Ver medición</button>
   <button class="btn s" id="iinst" hidden>Instalar en el teléfono</button>
   <p class="n" id="iest0" hidden role="status"></p>
-  <p class="n">Versión web 2.9</p>
+  <p class="n">Versión web 3.0</p>
 </section>
 <section id="medicion" hidden>
   <div class="dial" id="gdt"><button class="ic" id="campana" aria-label="Alarma"></button></div>
@@ -187,16 +187,25 @@ $('estado').onclick = $('iconectar').onclick = () => ir('dispositivos'); $('iver
 const V = '#00d60a', A = '#ffe600', R = '#f21313', zona = d => d == null ? null : (d = Math.round(d * 10) / 10) < aj.z[0] ? 'h' : d <= aj.z[1] ? 'v' : d <= aj.z[2] ? 'a' : 'r';
 const COL = { h: A, a: A, v: V, r: R }, CORTO = { h: 'regular', v: 'buena', a: 'regular', r: 'mala' }, TXT = { h: 'Regular: ambiente muy húmedo', v: 'Buena para aplicar', a: 'Regular', r: 'Mala para aplicar' };
 const pt = (cx, cy, r, f) => { const g = (f * 250 - 125) * Math.PI / 180; return (cx + r * Math.sin(g)).toFixed(2) + ' ' + (cy - r * Math.cos(g)).toFixed(2) };
+const arcoD = (cx, cy, r, a, b) => `M${pt(cx, cy, r, a)}A${r} ${r} 0 ${(b - a) * 250 > 180 ? 1 : 0} 1 ${pt(cx, cy, r, b)}`;
 const arco = (cx, cy, R1, R2, a, b, c) => { const L = (b - a) * 250 > 180 ? 1 : 0; return `<path fill="${c}" d="M${pt(cx, cy, R1, a)}A${R1} ${R1} 0 ${L} 1 ${pt(cx, cy, R1, b)}L${pt(cx, cy, R2, b)}A${R2} ${R2} 0 ${L} 0 ${pt(cx, cy, R2, a)}z"/>` };
+const RE = 116, RI = 86, CY = 152;
 function dibujarRelojes() {
-  const z = [0, ...aj.z, 18], c = [A, V, A, R];
-  let s = c.map((k, i) => arco(150, 145, 138, 101, z[i] / 18, z[i + 1] / 18, k)).join('');
-  for (let i = 1; i < 18; i++) s += `<path stroke="#fff" stroke-width="2.500" d="M${pt(150, 145, 138, i / 18)}L${pt(150, 145, 130, i / 18)}"/>`;
-  s += `<g class="aguja a2" style="transform-origin:150px 145px" visibility="hidden"><path fill="#7a1fa2" stroke="#fff" stroke-width="1.500" d="M150 5l4.500 140h-9z"/></g><g class="aguja a1" style="transform-origin:150px 145px"><path fill="#1f8fee" d="M150 12l10 133h-20z"/></g><circle cx="150" cy="145" r="17" fill="#3f4249"/>
-  <text x="52" y="233" font-size="13" fill="#5c626d" text-anchor="middle">0</text><text x="248" y="233" font-size="13" fill="#5c626d" text-anchor="middle">18</text>
-  <text class="val" x="150" y="226" font-size="58" font-weight="700" text-anchor="middle" fill="#23262d">--</text>`;
+  const z = [0, ...aj.z, 18].map(x => x / 18), c = [A, V, A, R];
+  let s = z.slice(0, -1).map((k, i) => `<path d="${arcoD(150, CY, RE, k, z[i + 1])}" fill="none" stroke="${c[i]}" stroke-width="20" opacity=".3"/>`).join('');
+  s += `<path class="ti" d="${arcoD(150, CY, RI, 0, 1)}" fill="none" stroke="#e6e9ef" stroke-width="13" stroke-linecap="round"/>`;
+  for (let i = 0; i <= 18; i++) {                          // marcas caladas en blanco sobre el recorrido
+    s += `<path d="M${pt(150, CY, RE + 10, i / 18)}L${pt(150, CY, RE - 10, i / 18)}" stroke="#fff" stroke-width="${i % 3 ? 1.5 : 3}" opacity="${i % 3 ? .7 : 1}"/>`;
+    if (i % 3 === 0) s += `<text x="${pt(150, CY, RE + 28, i / 18).split(' ')[0]}" y="${(+pt(150, CY, RE + 28, i / 18).split(' ')[1] + 5).toFixed(1)}" font-size="14" font-weight="600" text-anchor="middle" fill="#6b7280">${i}</text>`;
+  }
+  s += `<path class="a1 arc" d="" fill="none" stroke="${V}" stroke-width="20" visibility="hidden"/>
+  <path class="a2 arc" d="" fill="none" stroke="#f2a60b" stroke-width="13" stroke-linecap="round" visibility="hidden"/>
+  <text class="val" x="150" y="150" font-size="68" font-weight="700" text-anchor="middle" fill="#23262d">--</text>
+  <text x="150" y="176" font-size="15" text-anchor="middle" fill="#5c626d" letter-spacing="3">DELTA T</text>
+  <text class="cor" x="150" y="212" font-size="25" font-weight="700" text-anchor="middle" fill="#b06f00"></text>
+  <text class="corl" x="150" y="232" font-size="14" text-anchor="middle" fill="#8b92a1"></text>`;
   $('gdt').querySelector('svg.g')?.remove();
-  $('gdt').insertAdjacentHTML('afterbegin', `<svg class="g" viewBox="0 0 300 238" role="img" aria-label="Delta T">${s}</svg>`);
+  $('gdt').insertAdjacentHTML('afterbegin', `<svg class="g" viewBox="-14 -6 328 252" role="img" aria-label="Delta T">${s}</svg>`);
   for (const [id, cols, max, u, ic] of [['gt', ['#efe7a8', '#ffdb0a', '#ffb000', '#ff6d00', '#f21313'], 50, '°', '<path fill="#f21313" d="M69 47a6 6 0 0112 0v22a11 11 0 11-12 0z"/><circle cx="75" cy="78" r="5" fill="#fff"/>'], ['gh', ['#6db0f2', '#2f95ff', '#0078f0', '#0062c8', '#004c9a'], 100, '%', '<path fill="#2f9be8" d="M75 42c9 14 15 21 15 30a15 15 0 01-30 0c0-9 6-16 15-30z"/>']])
     $(id).innerHTML = `<svg viewBox="0 0 150 138" role="img" aria-label="${id === 'gt' ? 'Temperatura' : 'Humedad'}">${cols.map((k, i) => arco(75, 74, 70, 56, i / 5, (i + 1) / 5, k)).join('')}${ic}<g class="aguja" style="transform-origin:75px 74px"><path d="M72.500 3h5v32h-5z" fill="#111"/></g><text x="22" y="131" font-size="12" text-anchor="middle" fill="#5c626d">0</text><text x="128" y="131" font-size="12" text-anchor="middle" fill="#5c626d">${max}</text><text class="val" data-u="${u}" x="75" y="131" font-size="29" font-weight="700" text-anchor="middle" fill="#23262d">--</text></svg>`;
 }
@@ -204,8 +213,9 @@ function dibujarRelojes() {
    Un salto grande (el arranque) tarda 1,6 s; el seguimiento normal, medio segundo. */
 const agujas = new Map(); let rafAg = 0;
 const quietas = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
-function girar(ag, f) {
+function girar(ag, f, aplicar) {
   let st = agujas.get(ag); if (!st) agujas.set(ag, st = { v: f, destino: f, ms: 0 });
+  st.aplicar = aplicar;
   if (st.destino === f) return;
   const d = Math.abs(f - st.v);
   Object.assign(st, { desde: st.v, destino: f, t0: performance.now(), ms: quietas() ? 0 : d > .22 ? 1600 : d > .06 ? 900 : 450 });
@@ -217,23 +227,39 @@ function pasoAguja(ahora) {
   for (const [ag, st] of agujas) {
     const q = st.ms ? Math.min(1, (ahora - st.t0) / st.ms) : 1;
     st.v = st.ms ? st.desde + (st.destino - st.desde) * (1 - Math.pow(1 - q, 3)) : st.destino;
-    ag.style.transform = `rotate(${(st.v * 250 - 125).toFixed(2)}deg)`;
+    if (st.aplicar) st.aplicar(ag, st.v); else ag.style.transform = `rotate(${(st.v * 250 - 125).toFixed(2)}deg)`;
     if (q < 1) vivo = true;
   }
   if (vivo) rafAg = requestAnimationFrame(pasoAguja);
 }
+const trazar = r => (el, v) => { el.setAttribute('visibility', v > .004 ? 'visible' : 'hidden'); if (v > .004) el.setAttribute('d', arcoD(150, CY, r, 0, Math.min(1, v))) };
+function dial(dt, co) {                                    // arco de afuera: medido; el de adentro: corregido por viento
+  const g = $('gdt'), a1 = g.querySelector('.a1'), a2 = g.querySelector('.a2');
+  g.classList.toggle('sd', dt == null);
+  a1.setAttribute('stroke', dt == null ? '#c3c8d2' : COL[zona(dt)]);
+  a1.setAttribute('stroke-linecap', zona(dt) === 'h' ? 'round' : 'butt');
+  girar(a1, dt == null ? 0 : Math.min(1, dt / 18), trazar(RE));
+  g.querySelector('.ti').setAttribute('opacity', co ? 1 : .45);
+  if (co) girar(a2, Math.min(1, co.dt / 18), trazar(RI)); else { agujas.get(a2) && (agujas.get(a2).destino = 0, agujas.get(a2).v = 0); a2.setAttribute('visibility', 'hidden') }
+  g.querySelector('.cor').textContent = co ? num(co.dt) : '';
+  g.querySelector('.corl').textContent = co ? 'con viento' : '';
+  numerito(g.querySelector('.val'), dt, 18, 1);
+}
+function numerito(t, v, max, dec) {
+  const fin = v == null ? null : num(v, dec) + (t.dataset.u || '');
+  if (t.dataset.dest === String(fin)) return;
+  clearInterval(t.tm); t.dataset.dest = fin;
+  const de = +(t.dataset.v ?? 0), a = v ?? 0, ms = Math.abs(a - de) / max > .22 ? 1600 : 0;
+  t.dataset.v = a;
+  if (!ms || v == null) return void (t.textContent = fin ?? '--');
+  const t0 = performance.now();
+  t.tm = setInterval(() => { const q = Math.min(1, (performance.now() - t0) / ms);
+    t.textContent = num(de + (a - de) * (1 - Math.pow(1 - q, 3)), dec) + (t.dataset.u || ''); if (q === 1) clearInterval(t.tm) }, 40);
+}
 function marcar(id, v, max, dec) {
   const e = $(id), f = Math.min(1, Math.max(0, (v ?? 0) / max));
-  e.classList.toggle('sd', v == null); girar(e.querySelector('.a1') || e.querySelector('.aguja'), f);
-  const t = e.querySelector('.val'), fin = v == null ? null : num(v, dec) + (t.dataset.u || '');
-  if (t.dataset.dest !== String(fin)) {                    // el numero sube junto con la aguja
-    clearInterval(t.tm); t.dataset.dest = fin;
-    const de = +(t.dataset.v ?? 0), a = v ?? 0, ms = Math.abs(a - de) / max > .22 ? 1600 : 0;
-    t.dataset.v = a;
-    if (!ms || v == null) t.textContent = fin ?? '--';
-    else { const t0 = performance.now(); t.tm = setInterval(() => { const q = Math.min(1, (performance.now() - t0) / ms), k = 1 - Math.pow(1 - q, 3);
-      t.textContent = num(de + (a - de) * k, dec) + (t.dataset.u || ''); if (q === 1) clearInterval(t.tm) }, 40) }
-  }
+  e.classList.toggle('sd', v == null); girar(e.querySelector('.aguja'), f);
+  numerito(e.querySelector('.val'), v, max, dec);
 }
 const fresco = () => ult && Date.now() - ult.ts < 300000;
 function edad() {
@@ -244,11 +270,11 @@ setInterval(edad, 1000);
 let eqK = null;
 function pintar() {
   const m = ult, viva = fresco(), z = zona(m?.dt);
-  marcar('gdt', m?.dt, 18, 1); marcar('gt', m?.t, 50, m && m.t % 1 ? 1 : 0); marcar('gh', m?.h, 100, 0);
+  marcar('gt', m?.t, 50, m && m.t % 1 ? 1 : 0); marcar('gh', m?.h, 100, 0);
   $('cond').textContent = z ? TXT[z] : m ? 'Temperatura fuera de rango' : con?.listo ? 'Conectado. Esperando datos del equipo.' : con || demoT ? '' : 'Conectá el equipo para medir';
-  const co = deltaTCorregido(m?.dt, viento().v), a2 = document.querySelector('#gdt .a2');
-  a2.setAttribute('visibility', co ? 'visible' : 'hidden'); if (co) girar(a2, Math.min(1, co.dt / 18));
-  $('corr').hidden = !co; if (co) $('corr').lastElementChild.textContent = `Corregido por viento: ${num(co.dt)} (${CORTO[zona(co.dt)]})`;
+  const co = deltaTCorregido(m?.dt, viento().v);
+  dial(m?.dt, co);
+  $('corr').hidden = !co; if (co) $('corr').lastElementChild.textContent = `Con viento, condición ${CORTO[zona(co.dt)]}`;
   edad(); $('medicion').classList.toggle('quieto', !!m && !viva);
   const e = $('estado'); e.className = demoT || con?.listo ? 'ok' : con ? 'esp' : '';
   e.lastElementChild.textContent = demoT ? 'Demo' : con?.listo ? 'Conectado' : con ? 'Conectando' : 'Sin equipo';
