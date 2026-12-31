@@ -39,6 +39,7 @@ p{margin:8px 0}.n{color:var(--gris);font-size:14px}
 .sd .aguja{opacity:.15}
 #campana{position:absolute;right:-6px;top:0;color:var(--gris)}#campana.on{color:#c81e1e}
 #cond{text-align:center;font-weight:600;font-size:18px;margin:2px 0 8px;min-height:26px}
+#edad{text-align:center;margin:-8px 0 10px;min-height:20px}#edad.vieja{color:#c81e1e;font-weight:600}.quieto .dial svg.g,.quieto .dos svg{opacity:.45}
 .dos{display:grid;grid-template-columns:1fr 1fr;gap:26px;padding:0 6px}
 #viento{width:100%;display:flex;justify-content:center;align-items:center;gap:16px;padding:8px 0 0}
 #viento b{font-size:30px}#viento svg{width:44px;height:44px}
@@ -68,11 +69,11 @@ ol{padding-left:22px}li{margin:7px 0}
   <button class="btn" id="iconectar">Conectar equipo</button>
   <button class="btn s" id="iver">Ver medición</button>
   <button class="btn s" id="iinst" hidden>Instalar en el teléfono</button>
-  <p class="n">Versión web 1.2</p>
+  <p class="n">Versión web 1.3</p>
 </section>
 <section id="medicion" hidden>
   <div class="dial" id="gdt"><button class="ic" id="campana" aria-label="Alarma"></button></div>
-  <div id="cond" role="status"></div>
+  <div id="cond" role="status"></div><p class="n" id="edad"></p>
   <div class="dos"><div class="dial" id="gt"></div><div class="dial" id="gh"></div></div>
   <button id="viento" aria-label="Actualizar viento"><span><b id="vv">--</b> km/h</span>
     <svg viewBox="0 0 48 48" id="flecha"><path d="M24 4l13 36-13-8-13 8z" fill="#2f9be8"/></svg><b id="vd">--</b></button>
@@ -164,18 +165,25 @@ function marcar(id, v, max, dec) {
   e.classList.toggle('sd', v == null); e.querySelector('.aguja').style.transform = `rotate(${f * 250 - 125}deg)`;
   const t = e.querySelector('.val'); t.textContent = v == null ? '--' : num(v, dec) + (t.dataset.u || '');
 }
-const fresco = () => ult && Date.now() - ult.ts < 15000;
+const fresco = () => ult && Date.now() - ult.ts < 60000;
+function edad() {
+  const s = ult ? Math.floor((Date.now() - ult.ts) / 1000) : 0;
+  $('edad').textContent = !ult || demoT ? '' : (fresco() ? 'Última lectura hace ' : 'Sin lecturas nuevas. La última fue hace ') + (s < 60 ? s + ' s' : Math.floor(s / 60) + ' min');
+  $('edad').classList.toggle('vieja', !!ult && !fresco());
+}
+setInterval(edad, 1000);
 let eqK = null;
 function pintar() {
-  const m = fresco() ? ult : null, z = zona(m?.dt);
+  const m = ult, viva = fresco(), z = zona(m?.dt);
   marcar('gdt', m?.dt, 18, 1); marcar('gt', m?.t, 50, m && m.t % 1 ? 1 : 0); marcar('gh', m?.h, 100, 0);
   $('cond').textContent = z ? TXT[z] : m ? 'Temperatura fuera de rango' : con || demoT ? 'Esperando datos del equipo' : 'Conectá el equipo para medir';
-  const e = $('estado'); e.className = m ? 'ok' : con ? 'esp' : '';
-  e.lastElementChild.textContent = demoT ? 'Demo' : m ? 'Conectado' : con ? (con.listo ? 'Sin datos' : 'Conectando') : 'Sin equipo';
+  edad(); $('medicion').classList.toggle('quieto', !!m && !viva);
+  const e = $('estado'); e.className = viva ? 'ok' : con ? 'esp' : '';
+  e.lastElementChild.textContent = demoT ? 'Demo' : viva ? 'Conectado' : con ? (con.listo ? 'Sin datos' : 'Conectando') : 'Sin equipo';
   $('dinfo').textContent = con ? (con.listo ? 'Conectado a ' : 'Conectando con ') + con.nombre + '.' : 'No hay ningún equipo conectado.';
-  const k = (con ? con.nombre + con.listo : '') + !!m; if (k !== eqK) { eqK = k; verEquipos() }
+  const k = (con ? con.nombre + con.listo : '') + !!viva; if (k !== eqK) { eqK = k; verEquipos() }
   $('bdemo').textContent = demoT ? 'Salir de la demostración' : 'Ver demostración'; $('demo').hidden = !demoT;
-  $('grabar').disabled = !lote && !m;
+  $('grabar').disabled = !lote && !viva;
 }
 
 /* ---------- llegada de datos ---------- */
@@ -306,7 +314,7 @@ function curva() {
   if (serieK === 'dt') { const z = [0, ...aj.z, 18]; ['#fffbcf', '#d8f8d6', '#fffbcf', '#ffdedd'].forEach((c, i) => o += `<rect x="${l}" width="${W - l - 8}" y="${Y(z[i + 1])}" height="${Y(z[i]) - Y(z[i + 1])}" fill="${c}"/>`) }
   for (const v of serieK === 'dt' ? [0, ...aj.z, 18] : [lo, (lo + hi) / 2, hi]) o += `<path stroke="#0002" d="M${l} ${Y(v)}H${W - 8}"/><text x="${l - 6}" y="${Y(v) + 4}" font-size="12" text-anchor="end" fill="#5c626d">${num(v, v % 1 ? 1 : 0)}</text>`;
   [10, 5, 0].forEach(m => o += `<text x="${X(fin - m * 60000)}" y="${H - 4}" font-size="12" fill="#5c626d" text-anchor="${m === 10 ? 'start' : m ? 'middle' : 'end'}">${m ? 'hace ' + m + ' min' : 'ahora'}</text>`);
-  let d = '', pr = 0; for (const m of ds) { d += (m.ts - pr > 15000 ? 'M' : 'L') + X(m.ts).toFixed(1) + ' ' + Y(m[serieK]).toFixed(1); pr = m.ts }
+  let d = '', pr = 0; for (const m of ds) { d += (m.ts - pr > 90000 ? 'M' : 'L') + X(m.ts).toFixed(1) + ' ' + Y(m[serieK]).toFixed(1); pr = m.ts }
   s.innerHTML = o + `<path d="${d}" fill="none" stroke="#3450d8" stroke-width="2.500" stroke-linejoin="round" stroke-linecap="round"/>` + (ds.length ? '' : `<text x="${W / 2}" y="90" text-anchor="middle" fill="#5c626d" font-size="15">Todavía no hay datos</text>`);
 }
 addEventListener('resize', () => $('medicion').hidden || curva());

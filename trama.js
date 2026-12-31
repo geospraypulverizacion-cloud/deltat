@@ -36,6 +36,8 @@ class Trama {
     if (v.some(s => !/^\s*-?\d+(\.\d+)?\s*$/.test(s))) return;
     const [t, h, d] = v.map(Number);
     if (t < -40 || t > 80 || h < 0 || h > 100 || d < 0 || d > 50) return;
+    // lecturas en cero por falla del sensor: se ignoran y queda la ultima buena
+    if (h === 0 || (d === 0 && t > 0 && t <= 50 && h < 95)) return;
     // fuera de 0-50 grados el equipo manda delta T 0.0: no es una medicion valida
     this.alRecibir({ t, h, dt: (d === 0 && (t <= 0 || t > 50)) ? null : d });
   }
