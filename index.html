@@ -78,7 +78,7 @@ ol{padding-left:22px}li{margin:7px 0}
   <button class="btn" id="iconectar">Conectar equipo</button>
   <button class="btn s" id="iver">Ver medición</button>
   <button class="btn s" id="iinst" hidden>Instalar en el teléfono</button>
-  <p class="n">Versión web 2.4</p>
+  <p class="n">Versión web 2.5</p>
 </section>
 <section id="medicion" hidden>
   <div class="dial" id="gdt"><button class="ic" id="campana" aria-label="Alarma"></button></div>
@@ -306,8 +306,8 @@ function verClima() {
   $('vv').textContent = c ? Math.round(c.v) : '--'; $('vd').textContent = c ? rumbo(c.dir) : '--';
   $('flecha').style.transform = `rotate(${(c?.dir ?? 90) + 180}deg)`; $('flecha').style.opacity = c?.dir != null ? 1 : .25;
   const min = c ? Math.round((t - c.ts) / 60000) : 0;
-  if (demoT) return nota(c ? `Ráfagas de ${Math.round(c.raf)} km/h. Dato de ejemplo.` : '');
-  nota(c ? `${c.raf != null ? 'Ráfagas de ' + Math.round(c.raf) + ' km/h. ' : ''}${c.lugar ? c.lugar + ', ' : ''}${min < 3 ? 'recién medido' : 'hace ' + min + ' min'}.${ultError ? ' ' + ultError : ''}`
+  if (demoT) nota(c ? `Ráfagas de ${Math.round(c.raf)} km/h. Dato de ejemplo.` : '');
+  else nota(c ? `${c.raf != null ? 'Ráfagas de ' + Math.round(c.raf) + ' km/h. ' : ''}${c.lugar ? c.lugar + ', ' : ''}${min < 3 ? 'recién medido' : 'hace ' + min + ' min'}.${ultError ? ' ' + ultError : ''}`
     : ultError || (clima ? 'El viento guardado quedó viejo. Se actualiza solo cuando haya internet.' : ''));
   $('pron').innerHTML = pr?.length ? pr.map(p => `<div class="fila"><span>${hora(p.ts)}</span><span class="d" style="background:${zona(p.dt) === 'r' ? '#ff8a80' : COL[zona(p.dt)]}">ΔT ${num(p.dt)}</span><span>${Math.round(p.v)} km/h ${rumbo(p.dir)}, ${Math.round(p.t)}° ${Math.round(p.h)}%</span><span class="n">${Math.round(p.ll * 100)}% lluvia</span></div>`).join('') + '<p class="n">Delta T calculado con la temperatura y humedad del pronóstico.</p>' : '<p class="n">Aparece cuando hay ubicación e internet.</p>';
 }
