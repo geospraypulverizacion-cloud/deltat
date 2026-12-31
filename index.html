@@ -43,7 +43,7 @@ p{margin:8px 0}.n{color:var(--gris);font-size:14px}
 #demo{background:#ffd21f;text-align:center;font-weight:600;padding:5px 12px;font-size:14px}
 #inicio{text-align:center}#inicio img{height:min(46vh,430px);margin:18px 0 6px}
 .dial{position:relative}.dial svg{display:block;width:100%}
-.aguja{transition:transform .5s}
+.aguja{will-change:transform}
 .sd .aguja{opacity:.15}
 #campana{position:absolute;right:-6px;top:0;color:var(--gris)}#campana.on{color:#c81e1e}
 #cond{text-align:center;font-weight:600;font-size:18px;margin:2px 0 8px;min-height:26px}
@@ -65,7 +65,7 @@ label{display:block;margin:14px 0 4px;font-weight:500}
 input{width:100%;height:48px;border:1px solid #9aa1ae;border-radius:8px;padding:0 12px;background:#fff;font-size:16px}
 .tres{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 ol{padding-left:22px}li{margin:7px 0}
-@media(prefers-reduced-motion:reduce){.aguja{transition:none}}
+
 .chk{display:flex;align-items:center;gap:12px;font-size:1.05rem;margin:10px 0}
 .chk input{width:22px;height:22px;accent-color:#2d47c8;flex:none}
 </style></head><body>
@@ -81,7 +81,7 @@ ol{padding-left:22px}li{margin:7px 0}
   <button class="btn s" id="iver">Ver medición</button>
   <button class="btn s" id="iinst" hidden>Instalar en el teléfono</button>
   <p class="n" id="iest0" hidden role="status"></p>
-  <p class="n">Versión web 2.8</p>
+  <p class="n">Versión web 2.9</p>
 </section>
 <section id="medicion" hidden>
   <div class="dial" id="gdt"><button class="ic" id="campana" aria-label="Alarma"></button></div>
@@ -200,10 +200,40 @@ function dibujarRelojes() {
   for (const [id, cols, max, u, ic] of [['gt', ['#efe7a8', '#ffdb0a', '#ffb000', '#ff6d00', '#f21313'], 50, '°', '<path fill="#f21313" d="M69 47a6 6 0 0112 0v22a11 11 0 11-12 0z"/><circle cx="75" cy="78" r="5" fill="#fff"/>'], ['gh', ['#6db0f2', '#2f95ff', '#0078f0', '#0062c8', '#004c9a'], 100, '%', '<path fill="#2f9be8" d="M75 42c9 14 15 21 15 30a15 15 0 01-30 0c0-9 6-16 15-30z"/>']])
     $(id).innerHTML = `<svg viewBox="0 0 150 138" role="img" aria-label="${id === 'gt' ? 'Temperatura' : 'Humedad'}">${cols.map((k, i) => arco(75, 74, 70, 56, i / 5, (i + 1) / 5, k)).join('')}${ic}<g class="aguja" style="transform-origin:75px 74px"><path d="M72.500 3h5v32h-5z" fill="#111"/></g><text x="22" y="131" font-size="12" text-anchor="middle" fill="#5c626d">0</text><text x="128" y="131" font-size="12" text-anchor="middle" fill="#5c626d">${max}</text><text class="val" data-u="${u}" x="75" y="131" font-size="29" font-weight="700" text-anchor="middle" fill="#23262d">--</text></svg>`;
 }
+/* Las agujas se mueven solas, cuadro a cuadro: salen despacio, aceleran y se asientan.
+   Un salto grande (el arranque) tarda 1,6 s; el seguimiento normal, medio segundo. */
+const agujas = new Map(); let rafAg = 0;
+const quietas = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+function girar(ag, f) {
+  let st = agujas.get(ag); if (!st) agujas.set(ag, st = { v: f, destino: f, ms: 0 });
+  if (st.destino === f) return;
+  const d = Math.abs(f - st.v);
+  Object.assign(st, { desde: st.v, destino: f, t0: performance.now(), ms: quietas() ? 0 : d > .22 ? 1600 : d > .06 ? 900 : 450 });
+  if (!rafAg) rafAg = requestAnimationFrame(pasoAguja);
+  if (!st.ms) pasoAguja(performance.now());
+}
+function pasoAguja(ahora) {
+  rafAg = 0; let vivo = false;
+  for (const [ag, st] of agujas) {
+    const q = st.ms ? Math.min(1, (ahora - st.t0) / st.ms) : 1;
+    st.v = st.ms ? st.desde + (st.destino - st.desde) * (1 - Math.pow(1 - q, 3)) : st.destino;
+    ag.style.transform = `rotate(${(st.v * 250 - 125).toFixed(2)}deg)`;
+    if (q < 1) vivo = true;
+  }
+  if (vivo) rafAg = requestAnimationFrame(pasoAguja);
+}
 function marcar(id, v, max, dec) {
   const e = $(id), f = Math.min(1, Math.max(0, (v ?? 0) / max));
-  e.classList.toggle('sd', v == null); (e.querySelector('.a1') || e.querySelector('.aguja')).style.transform = `rotate(${f * 250 - 125}deg)`;
-  const t = e.querySelector('.val'); t.textContent = v == null ? '--' : num(v, dec) + (t.dataset.u || '');
+  e.classList.toggle('sd', v == null); girar(e.querySelector('.a1') || e.querySelector('.aguja'), f);
+  const t = e.querySelector('.val'), fin = v == null ? null : num(v, dec) + (t.dataset.u || '');
+  if (t.dataset.dest !== String(fin)) {                    // el numero sube junto con la aguja
+    clearInterval(t.tm); t.dataset.dest = fin;
+    const de = +(t.dataset.v ?? 0), a = v ?? 0, ms = Math.abs(a - de) / max > .22 ? 1600 : 0;
+    t.dataset.v = a;
+    if (!ms || v == null) t.textContent = fin ?? '--';
+    else { const t0 = performance.now(); t.tm = setInterval(() => { const q = Math.min(1, (performance.now() - t0) / ms), k = 1 - Math.pow(1 - q, 3);
+      t.textContent = num(de + (a - de) * k, dec) + (t.dataset.u || ''); if (q === 1) clearInterval(t.tm) }, 40) }
+  }
 }
 const fresco = () => ult && Date.now() - ult.ts < 300000;
 function edad() {
@@ -217,7 +247,7 @@ function pintar() {
   marcar('gdt', m?.dt, 18, 1); marcar('gt', m?.t, 50, m && m.t % 1 ? 1 : 0); marcar('gh', m?.h, 100, 0);
   $('cond').textContent = z ? TXT[z] : m ? 'Temperatura fuera de rango' : con?.listo ? 'Conectado. Esperando datos del equipo.' : con || demoT ? '' : 'Conectá el equipo para medir';
   const co = deltaTCorregido(m?.dt, viento().v), a2 = document.querySelector('#gdt .a2');
-  a2.setAttribute('visibility', co ? 'visible' : 'hidden'); if (co) a2.style.transform = `rotate(${Math.min(1, co.dt / 18) * 250 - 125}deg)`;
+  a2.setAttribute('visibility', co ? 'visible' : 'hidden'); if (co) girar(a2, Math.min(1, co.dt / 18));
   $('corr').hidden = !co; if (co) $('corr').lastElementChild.textContent = `Corregido por viento: ${num(co.dt)} (${CORTO[zona(co.dt)]})`;
   edad(); $('medicion').classList.toggle('quieto', !!m && !viva);
   const e = $('estado'); e.className = demoT || con?.listo ? 'ok' : con ? 'esp' : '';
