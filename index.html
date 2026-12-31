@@ -78,7 +78,7 @@ ol{padding-left:22px}li{margin:7px 0}
   <button class="btn" id="iconectar">Conectar equipo</button>
   <button class="btn s" id="iver">Ver medición</button>
   <button class="btn s" id="iinst" hidden>Instalar en el teléfono</button>
-  <p class="n">Versión web 2.2</p>
+  <p class="n">Versión web 2.3</p>
 </section>
 <section id="medicion" hidden>
   <div class="dial" id="gdt"><button class="ic" id="campana" aria-label="Alarma"></button></div>
@@ -296,15 +296,19 @@ const RUM = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'], rumbo = g => g == null
 const CADA = 20 * 60000;                                    // cada cuanto se consulta el viento y el pronostico
 let pidiendo = null, intento = 0, pos = null, vigia = null;
 function seguir(si) { if (vigia != null) { navigator.geolocation.clearWatch(vigia); vigia = null } if (si && !demoT && navigator.geolocation) vigia = navigator.geolocation.watchPosition(p => pos = { ts: Date.now(), lat: p.coords.latitude, lon: p.coords.longitude }, () => {}, { enableHighAccuracy: true, maximumAge: 10000 }) }
-const viento = () => clima && Date.now() - clima.ts < 1800000 ? { v: clima.v, dir: clima.dir, raf: clima.raf } : { v: null, dir: null, raf: null };
+const VENCE = 30 * 60000;                                   // a la media hora el viento deja de valer
+let ultError = '';
+const viento = () => clima && Date.now() - clima.ts < VENCE ? { v: clima.v, dir: clima.dir, raf: clima.raf } : { v: null, dir: null, raf: null };
 const donde = () => { const p = demoT ? clima : pos && Date.now() - pos.ts < 300000 ? pos : clima && Date.now() - clima.ts < 900000 ? clima : null; return { lat: p?.lat ?? null, lon: p?.lon ?? null } };
 const nota = t => $('vnota').textContent = t;
 function verClima() {
-  const c = clima && Date.now() - clima.ts < 3600000 ? clima : null;
+  const t = Date.now(), c = clima && t - clima.ts < VENCE ? clima : null, pr = clima && t - clima.ts < 3 * 3600000 ? clima.pr : null;
   $('vv').textContent = c ? Math.round(c.v) : '--'; $('vd').textContent = c ? rumbo(c.dir) : '--';
   $('flecha').style.transform = `rotate(${(c?.dir ?? 90) + 180}deg)`; $('flecha').style.opacity = c?.dir != null ? 1 : .25;
-  if (c) nota(`${c.raf != null ? 'Ráfagas de ' + Math.round(c.raf) + ' km/h. ' : ''}${c.lugar ? c.lugar + ', ' : ''}${hora(c.ts)}`);
-  $('pron').innerHTML = c?.pr?.length ? c.pr.map(p => `<div class="fila"><span>${hora(p.ts)}</span><span class="d" style="background:${zona(p.dt) === 'r' ? '#ff8a80' : COL[zona(p.dt)]}">ΔT ${num(p.dt)}</span><span>${Math.round(p.v)} km/h ${rumbo(p.dir)}, ${Math.round(p.t)}° ${Math.round(p.h)}%</span><span class="n">${Math.round(p.ll * 100)}% lluvia</span></div>`).join('') + '<p class="n">Delta T calculado con la temperatura y humedad del pronóstico.</p>' : '<p class="n">Aparece cuando hay ubicación e internet.</p>';
+  const min = c ? Math.round((t - c.ts) / 60000) : 0;
+  nota(c ? `${c.raf != null ? 'Ráfagas de ' + Math.round(c.raf) + ' km/h. ' : ''}${c.lugar ? c.lugar + ', ' : ''}${min < 3 ? 'recién medido' : 'hace ' + min + ' min'}.${ultError ? ' ' + ultError : ''}`
+    : ultError || (clima ? 'El viento guardado quedó viejo. Se actualiza solo cuando haya internet.' : ''));
+  $('pron').innerHTML = pr?.length ? pr.map(p => `<div class="fila"><span>${hora(p.ts)}</span><span class="d" style="background:${zona(p.dt) === 'r' ? '#ff8a80' : COL[zona(p.dt)]}">ΔT ${num(p.dt)}</span><span>${Math.round(p.v)} km/h ${rumbo(p.dir)}, ${Math.round(p.t)}° ${Math.round(p.h)}%</span><span class="n">${Math.round(p.ll * 100)}% lluvia</span></div>`).join('') + '<p class="n">Delta T calculado con la temperatura y humedad del pronóstico.</p>' : '<p class="n">Aparece cuando hay ubicación e internet.</p>';
 }
 const hora = t => new Date(t).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false });
 function pedirClima(ya) { return pidiendo ??= traerClima(ya).finally(() => pidiendo = null) }
@@ -321,10 +325,14 @@ async function traerClima(ya) {
     if (demoT) return;
     clima = { ts: Date.now(), lat: p.coords.latitude, lon: p.coords.longitude, lugar: a.name, v: a.wind.speed * 3.6, dir: a.wind.deg ?? null, raf: a.wind.gust != null ? a.wind.gust * 3.6 : null,
       pr: (f?.list || []).slice(0, 8).map(x => ({ ts: x.dt * 1000, t: x.main.temp, h: x.main.humidity, dt: calcularDeltaT(x.main.temp, x.main.humidity), v: x.wind.speed * 3.6, dir: x.wind.deg, ll: x.pop || 0 })) };
-    poner('clima', clima); verClima(); pintar();
+    ultError = ''; poner('clima', clima); verClima(); pintar();
   } catch (e) {
-    const m = e.http === 401 ? 'La clave del servicio de viento no fue aceptada. Si es nueva, puede tardar unas horas en activarse.' : e.http === 429 ? 'Se alcanzó el límite de consultas del viento. Vuelve solo más tarde.' : e.code === 1 ? 'Falta el permiso de ubicación para buscar el viento.' : e.code ? 'No encuentro la posición del teléfono. Revisá que el GPS esté prendido.' : 'No se pudo consultar el viento. Revisá internet.';
-    if (!demoT) { verClima(); nota(m) }
+    const hay = !!clima, m = e.http === 401 ? (hay ? 'La clave no fue aceptada.' : 'La clave del servicio de viento no fue aceptada. Si es nueva, puede tardar unas horas en activarse.')
+      : e.http === 429 ? (hay ? 'Se alcanzó el límite de consultas.' : 'Se alcanzó el límite de consultas del viento. Vuelve solo más tarde.')
+      : e.code === 1 ? 'Falta el permiso de ubicación para buscar el viento.'
+      : e.code ? (hay ? 'Sin señal del GPS.' : 'No encuentro la posición del teléfono. Revisá que el GPS esté prendido.')
+      : (hay ? 'Sin internet: no se actualiza.' : 'No se pudo consultar el viento. Revisá internet.');
+    if (!demoT) { ultError = m; verClima() }
   }
 }
 $('viento').onclick = () => demoT ? null : clave() ? pedirClima(true) : ir('ajustes');
