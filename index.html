@@ -28,6 +28,7 @@ nav a{display:flex;gap:26px;align-items:center;padding:0 20px;height:58px;color:
 #ltab{width:100%;border-collapse:collapse;margin:8px 0}#ltab th,#ltab td{padding:8px 4px;border-bottom:1px solid var(--linea);text-align:right}#ltab th:first-child{text-align:left;font-weight:500}#ltab td{font-weight:600}#ltab span{border-radius:6px;padding:3px 8px;color:#111}
 #cmapa{position:relative;height:min(62vh,440px);border-radius:10px;overflow:hidden;background:#dfe3ea;isolation:isolate}#mapa{position:absolute;inset:0;font:12px Roboto,sans-serif}#flechas{position:absolute;inset:0;width:100%;height:100%;z-index:500;pointer-events:none}
 #mviento{position:absolute;z-index:600;top:10px;right:10px;background:#fff;border-radius:8px;padding:7px 12px;box-shadow:0 1px 5px #0006}
+#dimg{max-height:94vh}#dimg img{display:block;width:100%;max-height:56vh;object-fit:contain;margin-bottom:4px}#dimg .btn{margin:8px 0 0}
 dialog{border:0;border-radius:12px;padding:20px;width:min(420px,92vw)}dialog::backdrop{background:#0009}
 .item button.ver{padding:0;text-align:left;font-size:18px;font-weight:700;color:var(--azul)}
 nav{overflow-y:auto}nav a{flex:none}#salir{flex:none;display:flex;gap:26px;align-items:center;padding:0 20px;height:62px;margin-top:10px;border-top:1px solid var(--linea);font-size:18px;font-weight:600;color:#c81e1e}
@@ -76,7 +77,7 @@ ol{padding-left:22px}li{margin:7px 0}
   <button class="btn" id="iconectar">Conectar equipo</button>
   <button class="btn s" id="iver">Ver medición</button>
   <button class="btn s" id="iinst" hidden>Instalar en el teléfono</button>
-  <p class="n">Versión web 1.6</p>
+  <p class="n">Versión web 1.7</p>
 </section>
 <section id="medicion" hidden>
   <div class="dial" id="gdt"><button class="ic" id="campana" aria-label="Alarma"></button></div>
@@ -99,7 +100,7 @@ ol{padding-left:22px}li{margin:7px 0}
   <div id="cmapa"><div id="mapa"></div><canvas id="flechas"></canvas><b id="mviento"></b></div>
   <div class="tabs" id="cuando" style="margin-top:8px"><button data-w="i" class="on">Viento al inicio</button><button data-w="f">Viento al final</button></div>
   <p class="n" id="mnota"></p>
-  <div class="acc"><button id="lren">Cambiar nombre</button><button id="lexp">Exportar</button></div>
+  <div class="acc"><button id="lren">Cambiar nombre</button><button id="lexp">Compartir imagen</button></div>
   <button class="btn s" id="lvol">Ver todos los lotes</button>
 </section>
 <section id="dispositivos" hidden>
@@ -127,6 +128,7 @@ ol{padding-left:22px}li{margin:7px 0}
 </main>
 <div id="chau" hidden><img src="logo.png" alt="Delta T GeoSpray"><h2>El equipo quedó desconectado</h2><p>Ya podés cerrar la app.</p><button class="btn" id="volver">Volver a entrar</button></div>
 <dialog id="dnom" aria-labelledby="dtit"><form method="dialog" id="fnom"><h2 id="dtit" style="margin-top:0">Nombre del lote</h2><input id="inom" maxlength="60" aria-label="Nombre del lote" autocomplete="off"><button class="btn v">Guardar</button></form></dialog>
+<dialog id="dimg" aria-label="Imagen del lote"><p id="iest">Armando la imagen</p><img id="iprev" alt="Resumen del lote con mapa y viento" hidden><button class="btn v" id="icomp" hidden>Compartir</button><button class="btn s" id="iguar" hidden>Guardar en el teléfono</button><button class="btn s" id="icerr">Cerrar</button></dialog>
 <div id="aviso" role="alert" hidden></div>
 <script src="config.js"></script>
 <script src="trama.js"></script>
@@ -455,21 +457,85 @@ async function listar() {
   $('lista').innerHTML = lotes.length ? lotes.map((d, i) => {
     const D = lim(d.m.map(x => x[3])), [a, f] = puntas(d), act = lote?.d.id === d.id;
     return `<div class="item"><button class="ver" data-i="${i}" data-a="ver">${esc(d.nombre)}</button>${d.demo ? ' (demostración)' : ''}${act ? ' (grabando)' : ''}<p>${new Date(d.id).toLocaleDateString('es-AR')}, ${hora(d.id)}${act ? '' : ' a ' + hora(d.fin || f?.ts || d.id)}. Delta T promedio ${num(D[1])}.${a?.v != null ? ` Viento ${Math.round(a.v)} km/h ${rumbo(a.dir)}.` : ''}</p>
-    <div class="acc"><button data-i="${i}" data-a="ver">Ver mapa</button><button data-i="${i}" data-a="csv">Exportar</button>${act ? '' : `<button data-i="${i}" data-a="bor">Borrar</button>`}</div></div>` }).join('') : '<p>Todavía no grabaste ningún lote.</p><p class="n">En Medición, con el equipo conectado, tocá Grabar lote.</p>';
+    <div class="acc"><button data-i="${i}" data-a="ver">Ver mapa</button><button data-i="${i}" data-a="img">Compartir</button>${act ? '' : `<button data-i="${i}" data-a="bor">Borrar</button>`}</div></div>` }).join('') : '<p>Todavía no grabaste ningún lote.</p><p class="n">En Medición, con el equipo conectado, tocá Grabar lote.</p>';
 }
 $('lista').onclick = async e => {
   const b = e.target.closest('[data-a]'); if (!b) return; let d = lotes[b.dataset.i]; if (lote?.d.id === d.id) d = lote.d;
   if (b.dataset.a === 'ver') { lotId = d.id; ir('lote') }
   if (b.dataset.a === 'bor') { if (b.dataset.s) { await op('readwrite', s => s.delete(d.id)); listar() } else { b.dataset.s = 1; b.textContent = '¿Borrar?'; b.style.color = '#c81e1e' } }
-  if (b.dataset.a === 'csv') exportar(d);
+  if (b.dataset.a === 'img') { cual = 'i'; exportar(d) }
 };
-async function exportar(d) {
-    const c = v => v == null ? '' : String(Math.round(v * 10) / 10).replace('.', ',');
-    const t = '\ufeffFecha;Hora;Temperatura (°C);Humedad (%);Delta T;Viento OpenWeatherMap (km/h);Direccion;Rafagas (km/h);Latitud;Longitud\r\n' + d.m.map(x => [new Date(x[0]).toLocaleDateString('es-AR'), new Date(x[0]).toLocaleTimeString('es-AR', { hour12: false }), c(x[1]), c(x[2]), c(x[3]), c(x[4]), x[5] == null ? '' : rumbo(x[5]), c(x[6]), ...[x[7], x[8]].map(y => y == null ? '' : y.toFixed(6).replace('.', ','))].join(';')).join('\r\n');
-    const f = new File([t], d.nombre.replace(/[^\p{L}\d._ -]+/gu, '-') + '.csv', { type: 'text/csv' });
-    if (navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f], title: d.nombre }); return } catch (x) { if (x.name === 'AbortError') return } }
-    const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9000);
+/* ---------- imagen para compartir (1080 x 1350) ---------- */
+function flecha(g, x, y, rumboHacia, lar, gr, color = '#5fe0ff', borde = '#0b2a4a') {
+  g.save(); g.translate(x, y); g.rotate(rumboHacia * Math.PI / 180); g.lineCap = g.lineJoin = 'round';
+  const p = new Path2D(); p.moveTo(0, lar / 2); p.lineTo(0, -lar / 2); p.moveTo(-gr * 1.900, -lar / 2 + gr * 2.100); p.lineTo(0, -lar / 2); p.lineTo(gr * 1.900, -lar / 2 + gr * 2.100);
+  if (borde) { g.strokeStyle = borde; g.lineWidth = gr + 6; g.stroke(p) } g.strokeStyle = color; g.lineWidth = gr; g.stroke(p); g.restore();
 }
+async function pintarMapa(g, X, Y, W, H, d, pts) {
+  const [url, o] = TESELAS[capaK], mx = (lon, z) => (lon + 180) / 360 * 256 * 2 ** z, my = (lat, z) => (1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * 256 * 2 ** z;
+  let z = capaK === 'rel' ? 14 : o.maxNativeZoom; const la = pts.map(p => p[0]), lo = pts.map(p => p[1]), lz = a => [a.reduce((x, y) => Math.min(x, y)), a.reduce((x, y) => Math.max(x, y))], [a0, a1] = lz(la), [o0, o1] = lz(lo);
+  while (z > 5 && (mx(o1, z) - mx(o0, z) > W * .7 || my(a0, z) - my(a1, z) > H * .6)) z--;
+  const cx = (mx(o0, z) + mx(o1, z)) / 2 - W / 2, cy = (my(a0, z) + my(a1, z)) / 2 - H / 2, t = [];
+  for (let i = Math.floor(cx / 256); i <= (cx + W) / 256; i++) for (let j = Math.floor(cy / 256); j <= (cy + H) / 256; j++) t.push([i, j]);
+  const ok = await Promise.all(t.map(async ([i, j]) => { try {
+    const r = await fetch(url.replace('{s}', 'abc'[(i + j) % 3]).replace('{z}', z).replace('{x}', i).replace('{y}', j), { signal: AbortSignal.timeout(12000) }); if (!r.ok) return false;
+    const m = await createImageBitmap(await r.blob()); g.drawImage(m, Math.round(X + i * 256 - cx), Math.round(Y + j * 256 - cy), 257, 257); return true } catch { return false } }));
+  const a = p => [X + mx(p[1], z) - cx, Y + my(p[0], z) - cy];
+  return { hay: ok.some(Boolean), a, fuente: o.attribution };
+}
+async function hacerImagen(d) {
+  const W = 1080, H = 1350, MY = 200, MH = 640, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d'), F = (n, p = 400) => g.font = `${p} ${n}px Roboto, system-ui, sans-serif`, tx = (t, x, y, c = '#23262d', al = 'left') => { g.fillStyle = c; g.textAlign = al; g.fillText(t, x, y) };
+  const caja = (x, y, w, h, r, c) => { g.fillStyle = c; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill() };
+  const logo = new Image(); logo.src = 'logo.png'; await logo.decode().catch(() => {});
+  const [i, f] = puntas(d), w = cual === 'f' ? f : i, hay = w?.v != null && w.dir != null && w.v >= 1;
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+  // mapa
+  g.save(); g.beginPath(); g.rect(0, MY, W, MH); g.clip(); g.fillStyle = '#25388f'; g.fillRect(0, MY, W, MH);
+  const pts = [...d.m.filter(x => x[7] != null).map(x => [x[7], x[8]]), ...[i, f].filter(x => x?.lat != null).map(x => [x.lat, x.lon])];
+  const M = pts.length ? await pintarMapa(g, 0, MY, W, MH, d, pts) : null;
+  if (hay) { const lar = Math.min(150, 62 + w.v * 2.200), gr = Math.min(17, 7 + w.v * .25);
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 6; c++) flecha(g, 90 + c * 180 + (r % 2 ? 45 : -45) , MY + 160 + r * 135, w.dir + 180, lar, gr) }
+  if (M) {
+    const rec = d.m.filter(x => x[7] != null).map(x => M.a([x[7], x[8]])); if (rec.length > 1) { g.beginPath(); rec.forEach((q, k) => k ? g.lineTo(...q) : g.moveTo(...q)); g.lineJoin = 'round'; g.strokeStyle = '#ffd21f'; g.lineWidth = 7; g.stroke() }
+    for (const [x, c] of [[f, '#c81e1e'], [i, '#3450d8']]) if (x?.lat != null) { const [px, py] = M.a([x.lat, x.lon]); g.beginPath(); g.arc(px, py, 17, 0, 7); g.fillStyle = c; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 6; g.stroke() }
+  }
+  F(38, 700); const et = w?.v == null ? 'Sin dato de viento' : hay ? `Viento ${Math.round(w.v)} km/h del ${rumbo(w.dir)}` : 'Viento en calma', aw = g.measureText(et).width;
+  caja(W - aw - 80, MY + 24, aw + 56, 70, 14, '#fff'); tx(et, W - 52, MY + 72, '#23262d', 'right');
+  F(20); const fu = (w?.v != null ? `Viento ${cual === 'f' ? 'al final' : 'al inicio'}: ${d.demo ? 'dato de ejemplo' : 'OpenWeatherMap'}. ` : '') + (M?.hay ? 'Mapa: ' + M.fuente.replace('Fuente: ', '') : 'Sin imagen del mapa'), fw = g.measureText(fu).width;
+  g.fillStyle = '#ffffffd9'; g.fillRect(W - fw - 24, MY + MH - 34, fw + 24, 34); tx(fu, W - 12, MY + MH - 11, '#23262d', 'right');
+  g.restore();
+  // encabezado
+  g.fillStyle = '#3450d8'; g.fillRect(0, 0, W, MY); if (logo.width) g.drawImage(logo, 36, 14, 172 * logo.width / logo.height, 172);
+  let n = 62; F(n, 700); while (n > 34 && g.measureText(d.nombre).width > W - 230) F(n -= 2, 700); let nom = d.nombre; while (g.measureText(nom).width > W - 230) nom = nom.replace(/.…?$/u, '…');
+  tx(nom, 190, 96, '#fff'); F(32);
+  const fin = d.fin || f?.ts || d.id, min = Math.max(0, Math.round((fin - d.id) / 60000));
+  tx(`${new Date(d.id).toLocaleDateString('es-AR', { day: 'numeric', month: 'long', year: 'numeric' })}, de ${hora(d.id)} a ${hora(fin)}${min ? ` (${min < 60 ? min + ' min' : Math.floor(min / 60) + ' h ' + min % 60 + ' min'})` : ''}${d.demo ? '. Demostración' : ''}`, 190, 150, '#fff');
+  // inicio y fin
+  [[i, 'Inicio', '#3450d8', 36], [f, 'Fin', '#c81e1e', 558]].forEach(([x, t, c, X]) => {
+    const Y = MY + MH + 30, A = 486; caja(X, Y, A, 374, 20, '#f1f3f8'); if (!x) return;
+    g.beginPath(); g.arc(X + 42, Y + 45, 13, 0, 7); g.fillStyle = c; g.fill(); F(38, 700); tx(t, X + 68, Y + 58); F(34); tx(hora(x.ts), X + A - 28, Y + 58, '#5c626d', 'right');
+    const zo = zona(x.dt); caja(X + 24, Y + 86, A - 48, 118, 16, zo ? zo === 'r' ? '#f21313' : COL[zo] : '#d9dce3'); const ct = zo === 'r' ? '#fff' : '#111';
+    F(36, 500); tx('Delta T', X + 50, Y + 158, ct); F(88, 700); tx(num(x.dt), X + A - 50, Y + 177, ct, 'right');
+    F(28); tx('Temperatura', X + 28, Y + 246, '#5c626d'); tx('Humedad', X + 280, Y + 246, '#5c626d'); F(44, 700); tx(num(x.t) + '°', X + 28, Y + 293); tx(num(x.h, 0) + '%', X + 280, Y + 293);
+    if (x.v != null) { F(34, 700); tx(`${Math.round(x.v)} km/h del ${rumbo(x.dir)}`, X + 84, Y + 349); if (x.dir != null) flecha(g, X + 50, Y + 338, x.dir + 180, 40, 7, '#1f8fee', null); if (x.raf != null) { F(26); tx(`ráf. ${Math.round(x.raf)}`, X + A - 28, Y + 348, '#5c626d', 'right') } }
+    else { F(30); tx('Sin dato de viento', X + 28, Y + 349, '#5c626d') }
+  });
+  g.fillStyle = '#3450d8'; g.fillRect(0, H - 72, W, 72); F(32, 500); tx('Medido con Delta T GeoSpray', 36, H - 25, '#fff'); tx('www.geospray.com', W - 36, H - 25, '#fff', 'right');
+  return new Promise((ok, no) => cv.toBlob(b => b ? ok(b) : no(new Error('imagen')), 'image/jpeg', .92));
+}
+let archivo = null, imgUrl = null;
+async function exportar(d) {
+  archivo = null; for (const k of ['iprev', 'icomp', 'iguar']) $(k).hidden = true; $('iest').hidden = false; $('iest').textContent = 'Armando la imagen'; $('dimg').showModal();
+  try {
+    archivo = new File([await hacerImagen(d)], d.nombre.replace(/[^\p{L}\d._ -]+/gu, '-') + '.jpg', { type: 'image/jpeg' });
+    if (imgUrl) URL.revokeObjectURL(imgUrl); $('iprev').src = imgUrl = URL.createObjectURL(archivo);
+    $('iest').hidden = true; $('iprev').hidden = $('iguar').hidden = false; $('icomp').hidden = !navigator.canShare?.({ files: [archivo] });
+  } catch (e) { console.warn(e); $('iest').textContent = 'No se pudo armar la imagen. Probá otra vez.' }
+}
+$('icomp').onclick = async () => { try { await navigator.share({ files: [archivo] }) } catch (e) { if (e.name !== 'AbortError') avisar('No se pudo compartir. Probá con Guardar en el teléfono.') } };
+$('iguar').onclick = () => { const a = document.createElement('a'); a.href = imgUrl; a.download = archivo.name; a.click(); $('iest').hidden = false; $('iest').textContent = 'Guardada en Descargas.' };
+$('icerr').onclick = () => $('dimg').close();
 
 /* ---------- ajustes, demostración, instalación ---------- */
 $('faj').onsubmit = e => { e.preventDefault(); const z = [1, 2, 3].map(i => +$('z' + i).value);
