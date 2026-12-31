@@ -78,7 +78,7 @@ ol{padding-left:22px}li{margin:7px 0}
   <button class="btn" id="iconectar">Conectar equipo</button>
   <button class="btn s" id="iver">Ver medición</button>
   <button class="btn s" id="iinst" hidden>Instalar en el teléfono</button>
-  <p class="n">Versión web 2.0</p>
+  <p class="n">Versión web 2.1</p>
 </section>
 <section id="medicion" hidden>
   <div class="dial" id="gdt"><button class="ic" id="campana" aria-label="Alarma"></button></div>
@@ -115,7 +115,7 @@ ol{padding-left:22px}li{margin:7px 0}
 <section id="ayuda" hidden>
   <h2>Primera vez</h2><ol><li>Abrí la app con Chrome en Android y tocá Instalar en el teléfono.</li><li>Encendé el equipo Delta T y vinculalo en los ajustes de Bluetooth del teléfono.</li><li>En Dispositivos tocá Buscar equipo y elegí GeoSprayDT. La próxima vez se conecta solo.</li><li>Aceptá el permiso de ubicación para ver el viento y el pronóstico.</li></ol>
   <h2>Qué significa cada color</h2><p id="azonas"></p>
-  <h2>Delta T corregido por viento</h2><p>La aguja azul es el Delta T que mide el equipo. La violeta suma el efecto del viento, que hace evaporar la gota más rápido: muestra qué Delta T sin viento la secaría en el mismo tiempo.</p><p>Usa la tabla del INTA Oliveros, de 0 a 15 km/h, con el viento del servicio llevado de 10 a 2 metros de altura. Con más viento muestra el valor mínimo posible. Es una referencia: el viento viene de un modelo, no de un sensor en el lote. La alarma y el cartel principal usan el Delta T medido.</p>
+  <h2>Delta T corregido por viento</h2><p>La aguja azul es el Delta T que mide el equipo. La violeta suma el efecto del viento, que hace evaporar la gota más rápido: muestra qué Delta T sin viento la secaría en el mismo tiempo.</p><p>Usa la tabla del INTA Oliveros, de 0 a 15 km/h, con el viento del servicio llevado de 10 a 2 metros de altura. Con más viento muestra el valor mínimo posible. Es una referencia: el viento viene de un modelo, no de un sensor en el lote. La alarma usa el corregido y, si no hay dato de viento, el medido. El cartel principal muestra la condición del medido.</p>
   <h2>Viento y próximas horas</h2><p>Vienen de OpenWeatherMap para la posición del teléfono. Se consultan al abrir la app y después cada 20 minutos. Son datos de un modelo, no una medición en el lote. Antes de aplicar, medí el viento en el lugar.</p>
   <h2>Grabar lote</h2><p>Guarda una medición cada 10 segundos. Al terminar le ponés nombre y ves las condiciones de inicio y fin, y el viento sobre el mapa. Dejá la app abierta: con la pantalla apagada o en otra app, Android puede cortar la grabación.</p>
 </section>
@@ -227,14 +227,14 @@ function recibir(m) {
   m.ts = Date.now(); ult = m; hist.push(m);
   while (hist.length && m.ts - hist[0].ts > 600000) hist.shift();
   if (lote && m.ts - lote.t0 >= 9500) { lote.t0 = m.ts; lote.d.m.push(muestra()); if (lote.d.m.length % 3 === 0) guardar(lote.d); botonLote() }
-  if (alarma && zona(m.dt) === 'r' && m.ts - ultAl > 30000) { ultAl = m.ts; sonar() }
+  if (alarma && zona((deltaTCorregido(m.dt, viento().v) || m).dt) === 'r' && m.ts - ultAl > 30000) { ultAl = m.ts; sonar() }
   pintar(); if (!$('medicion').hidden) curva();
 }
 let crudo = []; const dec = s => { crudo = (crudo.join('') + s).slice(-240).split(''); $('crudo').textContent = crudo.join('') };
 const trama = new Trama(recibir), entra = s => { dec(s); trama.agregar(s) };
 let ac; function sonar() { try { ac ??= new AudioContext(); ac.resume(); for (const i of [0, .35, .7]) { const o = ac.createOscillator(), g = ac.createGain(); g.gain.value = .3; o.frequency.value = 1100; o.connect(g).connect(ac.destination); o.start(ac.currentTime + i); o.stop(ac.currentTime + i + .2) } } catch {} navigator.vibrate?.([200, 150, 200]) }
 function campana() { $('campana').className = 'ic' + (alarma ? ' on' : ''); $('campana').setAttribute('aria-pressed', alarma); $('campana').innerHTML = `<svg class="i" viewBox="0 0 24 24"><path d="M12 22a2.500 2.500 0 002.500-2.500h-5A2.500 2.500 0 0012 22zm7-6v-5a7 7 0 00-5.500-6.800V3.500a1.500 1.500 0 00-3 0v.7A7 7 0 005 11v5l-2 2v1h18v-1z"/>${alarma ? '' : '<path stroke="#fff" stroke-width="4" d="M3 3l18 18"/><path stroke="currentColor" stroke-width="2" d="M3 3l18 18"/>'}</svg>` }
-$('campana').onclick = () => { alarma = !alarma; poner('alarma', alarma); campana(); if (alarma) { sonar(); ultAl = Date.now() } avisar(alarma ? 'Alarma activada: avisa cuando el Delta T entra en rojo.' : 'Alarma apagada.') };
+$('campana').onclick = () => { alarma = !alarma; poner('alarma', alarma); campana(); if (alarma) { sonar(); ultAl = Date.now() } avisar(alarma ? 'Alarma activada: avisa cuando el Delta T corregido por viento entra en rojo. Sin dato de viento usa el medido.' : 'Alarma apagada.') };
 
 /* ---------- Bluetooth ---------- */
 // Hay que pedir SOLO puertos Bluetooth: si no, Chrome en Android no solicita el permiso y la lista sale vacia
