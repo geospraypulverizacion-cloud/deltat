@@ -1,5 +1,5 @@
 // Guarda la app en el telefono para que abra sin senal. Con internet usa siempre la version nueva.
-const C = 'deltat-25';
+const C = 'deltat-26';
 const F = ['./', 'index.html', 'trama.js', 'config.js', 'leaflet.js', 'leaflet.css', 'manifest.webmanifest', 'logo.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(F))); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys()

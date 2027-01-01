@@ -81,7 +81,7 @@ ol{padding-left:22px}li{margin:7px 0}
   <button class="btn s" id="iver">Ver medición</button>
   <button class="btn s" id="iinst" hidden>Instalar en el teléfono</button>
   <p class="n" id="iest0" hidden role="status"></p>
-  <p class="n">Versión web 3.4</p>
+  <p class="n">Versión web 3.5</p>
 </section>
 <section id="medicion" hidden>
   <div class="dial" id="gdt"><button class="ic" id="campana" aria-label="Alarma"></button></div>
@@ -362,9 +362,9 @@ async function verEquipos() {
   await armarFichas();
   $('dnota').textContent = !navigator.serial ? 'Este Chrome no maneja Bluetooth clásico: actualizalo a la versión 138 o más nueva.'
     : fichas.length ? `Chrome recuerda ${fichas.length} equipo${fichas.length > 1 ? 's' : ''}. Si no conecta, fijate que el equipo esté con los 12 V puestos y cerca del teléfono.`
-    : 'Chrome todavía no tiene permiso para ningún equipo. Tocá Buscar equipo con el equipo encendido al lado del teléfono.';
+    : 'No aparece ningún equipo. Si tenés el Bluetooth apagado, prendelo y el equipo va a aparecer acá solo. Si ya está prendido, tocá Buscar equipo con el equipo encendido al lado del teléfono.';
   $('equipos').innerHTML = fichas.length ? fichas.map((f, i) => { const a = con?.ref === f.ref, ok = a && con.listo;
-    return `<div class="eq ${ok ? 'ok' : a ? 'esp' : ''}"><i></i><div><b>${esc(f.nombre)}</b><span class="n">${ok ? 'Conectado' : a ? 'Conectando' : 'Desconectado'}</span></div><button class="btn ${a ? 'r' : ''}" data-e="${i}">${a ? 'Desconectar' : 'Conectar'}</button><button class="olv" data-o="${i}">Quitar de la lista</button></div>` }).join('') : '<p>Todavía no agregaste ningún equipo. Tocá Buscar equipo.</p>';
+    return `<div class="eq ${ok ? 'ok' : a ? 'esp' : ''}"><i></i><div><b>${esc(f.nombre)}</b><span class="n">${ok ? 'Conectado' : a ? 'Conectando' : 'Desconectado'}</span></div><button class="btn ${a ? 'r' : ''}" data-e="${i}">${a ? 'Desconectar' : 'Conectar'}</button><button class="olv" data-o="${i}">Quitar de la lista</button></div>` }).join('') : '<p>Todavía no agregaste ningún equipo. Si recién prendiste el Bluetooth, esperá unos segundos: aparece solo. Si no, tocá Buscar equipo.</p>';
 }
 $('equipos').onclick = async e => {
   const c = e.target.closest('[data-e]'), o = e.target.closest('[data-o]'), f = fichas[(c || o)?.dataset[c ? 'e' : 'o']]; if (!f) return;
@@ -383,8 +383,21 @@ async function reconectar() {
   if (salto) { $('iest0').textContent = 'Conectando con tu equipo…'; $('iest0').hidden = false }
   mantener({ ...f, listo: false, auto: salto }, sesionSerie(f.ref));
 }
+/* Chrome no avisa cuando se prende el Bluetooth: hay que volver a preguntarle.
+   Sin esto, si la app abre con el Bluetooth apagado la lista queda vacia para siempre. */
+async function revisarPuertos() {
+  if (!navigator.serial || document.visibilityState !== 'visible') return;
+  const enDisp = !$('dispositivos').hidden, guardado = leer('modo')?.serie != null;
+  if (!enDisp && (con || demoT || !guardado)) return;
+  const antes = fichas.length;
+  await armarFichas().catch(() => {});
+  if (enDisp && fichas.length !== antes) verEquipos();
+  if (fichas.length > antes && !con && !demoT && guardado) reconectar().catch(() => {});
+}
+setInterval(revisarPuertos, 3000);
+
 let wl; async function despierto() { try { if ((con || lote) && document.visibilityState === 'visible' && !wl?.released) { if (wl) { try { await wl.release() } catch {} } wl = await navigator.wakeLock?.request('screen') } } catch {} }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { despierto(); pedirClima() } else if (lote) guardar(lote.d) });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { despierto(); pedirClima(); revisarPuertos().catch(() => {}) } else if (lote) guardar(lote.d) });
 
 /* ---------- viento y pronóstico (OpenWeatherMap) ---------- */
 const RUM = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'], rumbo = g => g == null ? '--' : RUM[Math.round(g / 45) % 8];
