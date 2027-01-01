@@ -1,3 +1,3 @@
-// Clave API de OpenWeatherMap para TODOS los telefonos.
-// Pegala entre las comillas y guarda. (Es la "", no la contrasena de la cuenta.)
-const CLAVE_OWM = '5f86e588447849015215aef9df1f41ae';
+// La clave del servicio del clima ya no vive acá: la guarda el servidor de GeoSpray.
+// Si querés usar una clave propia, cargala en Ajustes, dentro de la app.
+const CLAVE_OWM = '';

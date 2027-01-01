@@ -81,7 +81,7 @@ ol{padding-left:22px}li{margin:7px 0}
   <button class="btn s" id="iver">Ver medición</button>
   <button class="btn s" id="iinst" hidden>Instalar en el teléfono</button>
   <p class="n" id="iest0" hidden role="status"></p>
-  <p class="n">Versión web 3.2</p>
+  <p class="n">Versión web 3.3</p>
 </section>
 <section id="medicion" hidden>
   <div class="dial" id="gdt"><button class="ic" id="campana" aria-label="Alarma"></button></div>
@@ -124,7 +124,9 @@ ol{padding-left:22px}li{margin:7px 0}
   <h2>Grabar lote</h2><p>Guarda una medición cada 10 segundos. Al terminar le ponés nombre y ves las condiciones de inicio y fin, y el viento sobre el mapa. Dejá la app abierta: con la pantalla apagada o en otra app, Android puede cortar la grabación.</p>
 </section>
 <section id="ajustes" hidden><form id="faj">
-  <div id="propia"><label for="clave">Clave de OpenWeatherMap</label><input id="clave" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <div id="propia"><h2>Viento y pronóstico</h2>
+  <p class="n">Llegan por el servidor de GeoSpray y no hay nada que configurar. Si preferís usar tu propia cuenta de OpenWeatherMap, poné acá tu clave y la app la va a usar en lugar del servidor.</p>
+  <label for="clave">Clave propia (opcional)</label><input id="clave" autocomplete="off" autocapitalize="off" spellcheck="false">
   <p class="n">Queda guardada solo en este teléfono. Se saca gratis en openweathermap.org, en la sección API keys.</p></div>
   <h2>Al abrir la app</h2>
   <label class="chk"><input type="checkbox" id="auto"> Conectarse solo al último equipo y mostrar la medición</label>
@@ -150,7 +152,11 @@ const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"
 const num = (v, d = 1) => v == null ? '--' : v.toFixed(d).replace('.', ',');
 const leer = (k, d) => { try { return JSON.parse(localStorage.getItem('deltat.' + k)) ?? d } catch { return d } };
 const poner = (k, v) => { try { localStorage.setItem('deltat.' + k, JSON.stringify(v)) } catch {} };
-const clave = () => ((typeof CLAVE_OWM === 'string' && CLAVE_OWM.trim()) || aj.clave);
+/* El viento y el pronóstico llegan por el servidor de GeoSpray, que guarda la clave del
+   servicio del clima. Quien prefiera su propia clave la pone en Ajustes y va derecho al servicio. */
+const SERVIDOR = 'https://clima-deltat.geospraypulverizacion.workers.dev';
+const propia = () => ((aj.clave || '').trim() || (typeof CLAVE_OWM === 'string' ? CLAVE_OWM.trim() : ''));
+const clave = () => propia() || SERVIDOR;
 let aj = leer('ajustes', { clave: '', z: [1, 7, 10], auto: true }), alarma = leer('alarma', false);
 let ult = null, hist = [], con = null, clima = null, lote = null, demoT = null, serieK = 'dt';
 let avT; function avisar(m) { $('aviso').textContent = m; $('aviso').hidden = false; clearTimeout(avT); avT = setTimeout(() => $('aviso').hidden = true, 5500) }
@@ -174,7 +180,7 @@ function ruta() {
   if (k === 'lote') verLote();
   if (k === 'dispositivos') verEquipos();
   if (k === 'medicion') { curva(); pedirClima() }
-  if (k === 'ajustes') { $('propia').hidden = typeof CLAVE_OWM === 'string' && !!CLAVE_OWM.trim(); $('clave').value = aj.clave; $('auto').checked = aj.auto !== false; aj.z.forEach((v, i) => $('z' + (i + 1)).value = v) }
+  if (k === 'ajustes') { $('propia').hidden = false; $('clave').value = aj.clave; $('auto').checked = aj.auto !== false; aj.z.forEach((v, i) => $('z' + (i + 1)).value = v) }
   if (k === 'ayuda') $('azonas').textContent = `Verde: de ${num(aj.z[0])} a ${num(aj.z[1])}, buena. Amarillo: menos de ${num(aj.z[0])} o entre ${num(aj.z[1])} y ${num(aj.z[2])}, regular. Rojo: más de ${num(aj.z[2])}, mala.`;
 }
 addEventListener('hashchange', ruta);
@@ -409,8 +415,9 @@ async function traerClima(ya) {
   try {
     const p = await new Promise((ok, no) => navigator.geolocation.getCurrentPosition(ok, no, { enableHighAccuracy: true, timeout: 20000, maximumAge: 120000 }));
     pos = { ts: Date.now(), lat: p.coords.latitude, lon: p.coords.longitude };
-    const q = `lat=${p.coords.latitude.toFixed(4)}&lon=${p.coords.longitude.toFixed(4)}&units=metric&lang=es&appid=${encodeURIComponent(clave())}`;
-    const get = async u => { const r = await fetch('https://api.openweathermap.org/data/2.5/' + u + '?' + q, { signal: AbortSignal.timeout(15000) }); if (!r.ok) throw { http: r.status }; return r.json() };
+    const k = propia(), base = k ? 'https://api.openweathermap.org/data/2.5/' : SERVIDOR + '/';
+    const q = `lat=${p.coords.latitude.toFixed(4)}&lon=${p.coords.longitude.toFixed(4)}` + (k ? `&units=metric&lang=es&appid=${encodeURIComponent(k)}` : '');
+    const get = async u => { const r = await fetch(base + u + '?' + q, { signal: AbortSignal.timeout(15000) }); if (!r.ok) throw { http: r.status }; return r.json() };
     const [a, f] = await Promise.all([get('weather'), get('forecast').catch(() => null)]);
     if (demoT) return;
     clima = { ts: Date.now(), lat: p.coords.latitude, lon: p.coords.longitude, lugar: a.name, v: a.wind.speed * 3.6, dir: a.wind.deg ?? null, raf: a.wind.gust != null ? a.wind.gust * 3.6 : null,
