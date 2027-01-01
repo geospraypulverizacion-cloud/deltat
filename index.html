@@ -81,7 +81,7 @@ ol{padding-left:22px}li{margin:7px 0}
   <button class="btn s" id="iver">Ver medición</button>
   <button class="btn s" id="iinst" hidden>Instalar en el teléfono</button>
   <p class="n" id="iest0" hidden role="status"></p>
-  <p class="n">Versión web 3.3</p>
+  <p class="n">Versión web 3.4</p>
 </section>
 <section id="medicion" hidden>
   <div class="dial" id="gdt"><button class="ic" id="campana" aria-label="Alarma"></button></div>
@@ -415,10 +415,22 @@ async function traerClima(ya) {
   try {
     const p = await new Promise((ok, no) => navigator.geolocation.getCurrentPosition(ok, no, { enableHighAccuracy: true, timeout: 20000, maximumAge: 120000 }));
     pos = { ts: Date.now(), lat: p.coords.latitude, lon: p.coords.longitude };
-    const k = propia(), base = k ? 'https://api.openweathermap.org/data/2.5/' : SERVIDOR + '/';
-    const q = `lat=${p.coords.latitude.toFixed(4)}&lon=${p.coords.longitude.toFixed(4)}` + (k ? `&units=metric&lang=es&appid=${encodeURIComponent(k)}` : '');
-    const get = async u => { const r = await fetch(base + u + '?' + q, { signal: AbortSignal.timeout(15000) }); if (!r.ok) throw { http: r.status }; return r.json() };
-    const [a, f] = await Promise.all([get('weather'), get('forecast').catch(() => null)]);
+    const lat = p.coords.latitude.toFixed(4), lon = p.coords.longitude.toFixed(4);
+    const get = async (u, k) => {                            // con clave propia va derecho al servicio; sin ella, por el servidor
+      const base = k ? 'https://api.openweathermap.org/data/2.5/' : SERVIDOR + '/';
+      const q = `lat=${lat}&lon=${lon}` + (k ? `&units=metric&lang=es&appid=${encodeURIComponent(k)}` : '');
+      const r = await fetch(base + u + '?' + q, { signal: AbortSignal.timeout(15000) });
+      if (!r.ok) throw { http: r.status }; return r.json();
+    };
+    let k = propia(), a;
+    try { a = await get('weather', k) }
+    catch (e) {                                              // si la clave propia ya no sirve, sigue por el servidor
+      if (!k || e.http !== 401) throw e;
+      aj.clave = ''; poner('ajustes', aj); k = '';
+      avisar('Tu clave de OpenWeatherMap ya no es válida. La borré y el viento pasa a venir del servidor de GeoSpray.');
+      a = await get('weather', '');
+    }
+    const f = await get('forecast', k).catch(() => null);
     if (demoT) return;
     clima = { ts: Date.now(), lat: p.coords.latitude, lon: p.coords.longitude, lugar: a.name, v: a.wind.speed * 3.6, dir: a.wind.deg ?? null, raf: a.wind.gust != null ? a.wind.gust * 3.6 : null,
       pr: (f?.list || []).slice(0, 8).map(x => ({ ts: x.dt * 1000, t: x.main.temp, h: x.main.humidity, dt: calcularDeltaT(x.main.temp, x.main.humidity), v: x.wind.speed * 3.6, dir: x.wind.deg, ll: x.pop || 0 })) };
